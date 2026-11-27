@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Treemap de estudos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1120">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#1c2630;--mute:#5d6b78;--line:#cfd7de;--l0:94%;--l1:44%;--tx:#1c2630;--tx-on:#fff;--due:#e08a00;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root{--bg:#12181e;--card:#1b232b;--ink:#e6ebf0;--mute:#93a1ae;--line:#33404b;--l0:17%;--l1:40%;--tx:#e6ebf0;--tx-on:#fff;--due:#ffb23e}}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.35 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;font-weight:800;margin:0}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;flex:1;min-width:180px}
+.crumbs button{border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:2px 4px;border-radius:4px;text-decoration:underline;text-underline-offset:3px}
+.crumbs span.cur{font-weight:600}
+.stats{color:var(--mute);font-size:13px}
+.stats b{color:var(--ink)}
+.stats .dueb{color:var(--due);font-weight:600}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tools a,.tools button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px;border-radius:8px;text-decoration:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #1f6f8b;outline-offset:2px}
+#map{position:relative;flex:1;min-height:360px;margin:8px 10px 10px;overflow:hidden}
+.g{position:absolute;border:1px solid var(--line);background:var(--card);border-radius:4px;overflow:hidden}
+.gh{position:absolute;left:0;right:0;top:0;height:20px;border:0;margin:0;padding:0 6px;display:flex;justify-content:space-between;gap:6px;align-items:center;font:600 12px Figtree,system-ui,sans-serif;color:#fff;background:hsl(var(--h) 45% 32%);cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}
+.gh span:first-child{overflow:hidden;text-overflow:ellipsis}
+.gh:hover{filter:brightness(1.15)}
+.t{position:absolute;border:1px solid var(--bg);margin:0;padding:4px 5px;overflow:hidden;text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:2px;border-radius:3px;
+ color:var(--tx);background:hsl(var(--h) calc(10% + var(--p)*55%) calc(var(--l0) + (var(--l1) - var(--l0))*var(--p)))}
+.t.on{color:var(--tx-on)}
+.t:hover{outline:2px solid hsl(var(--h) 60% 45%);z-index:2}
+.t b{font-size:12px;font-weight:800}
+.t em{font-style:normal;font-size:11px;opacity:.85;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.dots{display:flex;gap:3px;margin-top:auto}
+.dots i{width:8px;height:8px;border:1.5px solid currentColor;border-radius:50%;opacity:.55}
+.dots i:first-child{border-radius:2px}
+.dots i.f{background:currentColor;opacity:1}
+.t.due::after{content:"!";position:absolute;right:3px;top:3px;width:15px;height:15px;border-radius:50%;background:var(--due);color:#000;font:800 11px/15px Figtree,sans-serif;text-align:center}
+#panel{position:fixed;right:14px;bottom:14px;width:min(380px,calc(100vw - 28px));background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:10;max-height:82vh;overflow:auto}
+@media (max-width:640px){
+  #panel{left:8px;right:8px;bottom:8px;width:auto;border-radius:16px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0))}
+  .row{min-height:46px}
+}
+#panel[hidden]{display:none}
+#panel h2{margin:0 0 2px;font-size:16px}
+#panel p{margin:0 0 10px;color:var(--mute)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.row label{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px}
+.row input[type=checkbox]{width:20px;height:20px}
+.row input[type=date]{font:inherit;font-size:12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.hint{font-size:12px;color:var(--mute)}
+.hint.d{color:var(--due);font-weight:600}
+#x{position:absolute;right:10px;top:8px;border:0;background:none;color:var(--ink);font-size:24px;cursor:pointer;padding:4px 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Treemap de estudos</h1>
+  <div id="cloud-auth-slot"></div>
+  <nav class="crumbs" id="crumbs" aria-label="Navegação"></nav>
+  <div class="stats" id="stats"></div>
+  <div class="tools">
+    <a href="studytreemap.html">↔ StudyTreemap</a>
+    <button id="exp">Exportar</button>
+    <button id="imp">Importar</button>
+    <button id="jsn">Trocar JSON</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<main id="map" aria-label="Mapa de assuntos"></main>
+<aside id="panel" hidden></aside>
+
+<script>
+const SYNC=(()=>{
+  const KA_S='studytreemap_syllabus_v1',KA_P='studytreemap_progress_v1';
+  const KB_S='treemap-estudos-dados',KB_P='treemap-estudos-progresso';
+  const FLAG='estudos-ponte-v1',K=['studied','r1','r2','r3','r4'];
+  const rd=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??f}catch(e){return f}};
+  const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  const today=()=>new Date().toLocaleDateString('sv');
+  const day=i=>i?new Date(i).toLocaleDateString('sv'):null;
+  const iso=(d,old)=>old&&day(old)===d?old:new Date(d+'T12:00:00').toISOString();
+  const valid=s=>s&&Array.isArray(s.niveis)&&s.niveis.length>0;
+  const items=syl=>{const o=[];((syl&&syl.niveis)||[]).forEach(n=>(n.topicos||[]).forEach(t=>(t.itens||[]).forEach(it=>o.push({id:n.nivel+'::'+t.numero+'::'+it.codigo,code:String(it.codigo)}))));return o};
+  const aToB=(pa,syl)=>{const o={};items(syl).forEach(({id,code})=>{const p=pa[id];if(!p)return;const s=K.map(k=>p[k]?(day(p[k+'At'])||today()):null);if(s.some(Boolean))o[code]=s});return o};
+  const bToA=(pb,syl,pa)=>{const o={};items(syl).forEach(({id,code})=>{const old=pa[id],s=pb[code];if(!s&&!(old&&old.notes))return;const r={notes:(old&&old.notes)||''};K.forEach((k,i)=>{const d=s&&s[i];r[k]=!!d;r[k+'At']=d?iso(d,old&&old[k+'At']):null});o[id]=r});return o};
+  const fromExport=j=>{const o={};((j&&j.niveis)||[]).forEach(n=>(n.topicos||[]).forEach(t=>(t.itens||[]).forEach(it=>{const p=it.progresso;if(!p)return;const s=K.map(k=>p[k]?(day(p[k+'At'])||today()):null);if(s.some(Boolean))o[String(it.codigo)]=s})));return o};
+  const union=(x,y)=>{const o={};new Set([...Object.keys(x),...Object.keys(y)]).forEach(c=>{const a=x[c]||[],b=y[c]||[];o[c]=[0,1,2,3,4].map(i=>(a[i]&&b[i])?(a[i]<b[i]?a[i]:b[i]):(a[i]||b[i]||null))});return o};
+  function init(mySyl){
+    if(localStorage.getItem(FLAG))return;
+    const syl=[rd(KA_S,null),rd(KB_S,null),mySyl].find(valid);if(!syl)return;
+    const pa=rd(KA_P,{}),pb=rd(KB_P,{}),m=union(aToB(pa,syl),pb);
+    wr(KA_S,syl);wr(KB_S,syl);wr(KB_P,m);wr(KA_P,bToA(m,syl,pa));
+    try{localStorage.setItem(FLAG,'1')}catch(e){}
+  }
+  const pushFromA=(syl,pa)=>{wr(KB_S,syl);wr(KB_P,aToB(pa,syl));if(window.CLOUD_SYNC)window.CLOUD_SYNC.schedulePush()};
+  const pushFromB=(data,pb)=>{wr(KA_S,data);wr(KA_P,bToA(pb,data,rd(KA_P,{})));if(window.CLOUD_SYNC)window.CLOUD_SYNC.schedulePush()};
+  const listen=(keys,cb)=>{let t;window.addEventListener('storage',e=>{if(e.key&&!keys.includes(e.key))return;clearTimeout(t);t=setTimeout(cb,80)})};
+  return{init,pushFromA,pushFromB,aToB,bToA,fromExport,listen,rd,KA_S,KA_P,KB_S,KB_P};
+})();
+window.SYNC = SYNC;
+</script>
+<script type="module" src="./cloud-sync.js"></script>
+<script>
+const EMB=[
+[1,"LÓGICA DIGITAL E FUNDAMENTOS DE COMPUTAÇÃO",[
+["1","Lógica digital",[["1.1","Conversão entre bases numéricas (decimal, binária, hexadecimal)"],["1.2","Álgebra de Boole e portas lógicas"],["1.3","Algoritmos, fluxogramas, estruturas de decisão e repetição"]]],
+["2","Fundamentos de computação",[["2.1","Componentes de um computador (hardware e software)"],["2.2","Sistemas de entrada, saída e armazenamento"],["2.3","Organização e arquitetura de computadores"],["2.4","Características dos principais processadores do mercado"],["2.5","Processadores de múltiplos núcleos"],["2.6","Princípios de sistemas operacionais"]]],
+["3","Arquivos, RAID e virtualização (conceito)",[["3.1","Sistemas de arquivos FAT12, FAT16, FAT32, NTFS, EXT2 e EXT3 (características, metadados e organização física)"],["3.2","RAID: tipos, características e aplicações"],["3.3","Virtualização de plataformas: emuladores, máquinas virtuais, paravirtualização"]]]]],
+[2,"REDES DE COMPUTADORES",[
+["4","Fundamentos de redes",[["4.1","Tipos e meios de transmissão e de cabeamento"],["4.2","Tecnologias de redes locais e de longa distância (LAN, MAN e WAN)"],["4.3","Elementos de interconexão (gateways, hubs, repetidores, bridges, switches e roteadores)"],["4.4","Modelo de referência OSI"],["4.5","Arquitetura cliente/servidor"]]],
+["5","Arquitetura TCP/IP e serviços",[["5.1","Protocolos, segmentação e endereçamento"],["5.2","Serviço DNS e entidades de registros"],["5.3","DHCP, Web, e-mail e Proxy (princípios e protocolos)"]]],
+["6","Redes locais, sem fio e voz",[["6.1","Redes Locais Virtuais (VLAN)"],["6.2","Wireless 802.11a, 802.11b, 802.11g, 802.11n e 802.11ac"],["6.3","Voz sobre IP (VoIP)"]]],
+["7","Roteamento e IPv6",[["7.1","Conceitos do protocolo IPv6"],["7.2","Roteamento IP na Internet"],["7.3","Conceitos dos protocolos de roteamento OSPF e BGP"]]],
+["8","MPLS",[["8.1","Conceitos do MultiProtocol Label Switching (MPLS)"]]]]],
+[3,"GESTÃO E ENGENHARIA DE SOFTWARE",[
+["9","Engenharia de software",[["9.1","Software: importância, crise, mitos, ciclo de vida"],["9.2","Arquitetura e projeto de sistemas, análise de requisitos, análise e modelagem de dados, aspectos fundamentais do projeto de software"],["9.3","Garantia de qualidade, testes, manutenção, gerenciamento de configuração"],["9.4","Gerência de projetos: métricas de produtividade e qualidade, estimativas, análise de risco, cronograma, aquisição, reengenharia"],["9.5","Requisitos de segurança, documentação, controle de versões, auditoria do código fonte, homologação, implantação, manutenção e evolução"]]],
+["10","Gerenciamento de projetos de TI",[["10.1","PMBOK v5: conceitos de gerenciamento de projetos, ciclo de vida de projeto, conceitos básicos e estrutura"]]],
+["11","Governança e gestão de serviços de TI",[["11.1","ITIL 4: conceitos fundamentais, sistema de valor de serviço, cadeia de valor de serviço, práticas de gestão"],["11.2","COBIT 2019: aspectos gerais, estrutura, conceitos, princípios, objetivos de governança e de gestão"]]],
+["12","Contratação de soluções de TIC",[["12.1","Lei nº 14.133/2021 (base)"],["12.2","IN SGD/ME nº 94/2022 e suas alterações, lida à luz da Lei 14.133"]]]]],
+[4,"SISTEMAS OPERACIONAIS E SERVIÇOS DE DIRETÓRIO",[
+["13","Linux e Windows",[["13.1","Linux Debian, Linux Suse, Windows Server 2012"],["13.2","Aprofundar NTFS, EXT2/3/4 e LVM"],["13.3","Compartilhamento de arquivos: CIFS, SMB e NFS"],["13.4","Configuração, gerenciamento e segurança de redes Windows e Linux"]]],
+["14","Shell Script",[["14.1","Script Bash, Powershell e Groovy"]]],
+["15","Serviços de diretório",[["15.1","LDAP: Microsoft Active Directory, OpenLDAP"]]]]],
+[5,"BANCO DE DADOS",[
+["16","Banco de dados",[["16.1","Conceitos, arquitetura, bancos relacionais, modelo relacional: visões"],["16.2","Projeto de bancos de dados"],["16.3","Gerenciamento de transações e segurança"],["16.4","Bancos distribuídos, orientados a objetos e relacional/objeto"],["16.5","Configuração, administração e tunning: MySQL, SQL Server e Postgres"]]]]],
+[6,"SEGURANÇA DA INFORMAÇÃO",[
+["17","Conceitos e ameaças",[["17.1","Confidencialidade, integridade e disponibilidade"],["17.2","Cartilha de segurança para internet do CERT.br"],["17.3","Malwares: vírus, cavalos de troia, adware, spyware, backdoors, keyloggers, worms, bots, botnets, rootkits"],["17.4","Ataques: DDoS, DoS, IP spoofing, port scan, session hijacking, buffer overflow, SQL Injection, cross-site scripting, spear phishing, APT"],["17.5","Backup e recuperação de dados"]]],
+["18","Normas e gestão de segurança",[["18.1","ISO 27000: 27001, 27002, 27003, 27004 e 27005"],["18.2","Políticas de segurança da informação e Sistema de Gestão de Segurança da Informação"],["18.3","Gestão de riscos, de ativos e de continuidade de negócio"],["18.4","Gerenciamento de incidentes de segurança da informação"]]],
+["19","Criptografia",[["19.1","Conceitos básicos e aplicações"],["19.2","Criptografia simétrica e assimétrica, principais algoritmos"],["19.3","Protocolos criptográficos"],["19.4","Assinatura e certificação digital"],["19.5","OpenSSL"]]],
+["20","Segurança de redes",[["20.1","Firewall, IDS/IPS, antivírus, NAT, VPN, Proxy"],["20.2","Monitoramento e análise de tráfego, uso de sniffers, traffic shaping"],["20.3","Tráfego de dados de serviços e programas usados na Internet"],["20.4","Segurança contra ataques e ameaças da Internet a redes sem fio"]]],
+["21","Análise de protocolos e serviços",[["21.1","HTTP, HTTPS, SSL/TLS, SMTP, POP3, IMAP, DNS, DHCP, FTP"],["21.2","LDAP v.3, ICAP, NTP v4, EAP, PEAP, SNMP, Voz sobre IP (VoIP)"]]]]],
+[7,"INFRAESTRUTURA AVANÇADA",[
+["22","Servidores web e de aplicação",[["22.1","Apache e Internet Information Service"],["22.2","JEE: visão geral das tecnologias"],["22.3","JBoss e Tomcat: instalação e configuração, administração, segurança, tunning, clusterização e mensageria"]]],
+["23","Virtualização, armazenamento e backup",[["23.1","VMware, KVM"],["23.2","SAN, NAS, RAID, Multipathing, EMC PowerPath"],["23.3","Deduplicação"],["23.4","Information Lifecycle Management"]]],
+["24","Alta disponibilidade, nuvem e operação",[["24.1","Computação em aglomerados (Cluster) e em grades (Grids)"],["24.2","Alta Disponibilidade e Escalabilidade: clusterização, balanceamento de carga, fail over, replicação de estados"],["24.3","Noções sobre computação na nuvem e noções gerais sobre DevOps"],["24.4","Implantação de ambientes de produção e em nuvem: monitoramento, identificação de potenciais problemas e determinação de causas"],["24.5","Monitoramento e auditoria, técnicas para detecção de problemas e otimização de desempenho"]]]]]
+];
+const toJson=e=>({niveis:e.map(([nivel,titulo,tp])=>({nivel,titulo,topicos:tp.map(([numero,t,it])=>({numero,titulo:t,itens:it.map(([codigo,descricao])=>({codigo,descricao}))}))}))});
+
+const KD='treemap-estudos-dados', KP='treemap-estudos-progresso';
+const LABELS=['Estudado','1ª revisão','2ª revisão','3ª revisão','4ª revisão'];
+const GAPS=[1,7,30,90];
+const HUES=[205,165,40,270,335,125,15];
+const $=s=>document.querySelector(s);
+const today=()=>new Date().toLocaleDateString('sv');
+const addDays=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv')};
+const fmt=d=>d?new Date(d+'T12:00:00').toLocaleDateString('pt-BR'):'';
+const load=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??f}catch(e){return f}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}
+  if(k===KP||k===KD){try{SYNC.pushFromB(data,prog)}catch(e){}}
+};
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+
+SYNC.init(toJson(EMB));
+let data=load(KD,null)||toJson(EMB);
+let prog=load(KP,{});
+let root,stack=[],leaves=[];
+
+function build(j){
+  leaves=[];
+  const kids=(j.niveis||[]).map((n,i)=>({t:n.titulo,id:'N'+n.nivel,h:HUES[i%HUES.length],kids:(n.topicos||[]).map(tp=>({t:tp.numero+'. '+tp.titulo,h:HUES[i%HUES.length],kids:(tp.itens||[]).map(it=>{const l={t:it.descricao,code:String(it.codigo),h:HUES[i%HUES.length],v:1};leaves.push(l);return l})}))}));
+  const w=n=>n.kids?(n.v=n.kids.reduce((a,c)=>a+w(c),0)):n.v;
+  root={t:'Todos os níveis',kids};w(root);
+  stack=[root];
+}
+const steps=c=>prog[c]||[null,null,null,null,null];
+const done=c=>steps(c).filter(Boolean).length;
+const isDue=c=>{const s=steps(c);for(let k=1;k<5;k++){if(!s[k]&&s[k-1]&&addDays(s[k-1],GAPS[k-1])<=today())return true;if(!s[k])return false}return false};
+const prc=n=>n.kids?n.kids.reduce((a,c)=>a+(prc2(c)),0)/n.v:done(n.code)/5;
+const prc2=n=>n.kids?prc(n)*n.v:done(n.code)/5;
+const leavesOf=n=>n.kids?n.kids.flatMap(leavesOf):[n];
+
+function sq(items,x,y,w,h){
+  const out=[],tot=items.reduce((a,c)=>a+c.v,0),k=w*h/tot;
+  const arr=[...items].sort((a,b)=>b.v-a.v).map(n=>({n,a:n.v*k}));
+  let row=[];
+  const worst=(r,s)=>{const sum=r.reduce((a,c)=>a+c.a,0),mx=Math.max(...r.map(c=>c.a)),mn=Math.min(...r.map(c=>c.a));return Math.max(s*s*mx/(sum*sum),sum*sum/(s*s*mn))};
+  const place=r=>{const sum=r.reduce((a,c)=>a+c.a,0);
+    if(w>=h){const cw=sum/h;let cy=y;r.forEach(c=>{const ch=c.a/cw;out.push({n:c.n,x,y:cy,w:cw,h:ch});cy+=ch});x+=cw;w-=cw}
+    else{const rh=sum/w;let cx=x;r.forEach(c=>{const cw=c.a/rh;out.push({n:c.n,x:cx,y,w:cw,h:rh});cx+=cw});y+=rh;h-=rh}};
+  while(arr.length){const c=arr[0],s=Math.min(w,h);
+    if(!row.length||worst([...row,c],s)<=worst(row,s)){row.push(c);arr.shift()}else{place(row);row=[]}}
+  if(row.length)place(row);
+  return out;
+}
+
+function draw(){
+  const map=$('#map');map.innerHTML='';
+  const W=map.clientWidth,H=map.clientHeight,focus=stack[stack.length-1];
+  function recInto(node,cont,top,left,w,h){
+    if(w<=0||h<=0)return;
+    for(const r of sq(node.kids,left,top,w,h)){
+      const n=r.n;
+      if(n.kids){
+        const el=document.createElement('div');el.className='g';
+        el.style.cssText=`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--h:${n.h}`;
+        const hd=r.h>40&&r.w>70?20:0;
+        if(hd){const b=document.createElement('button');b.className='gh';b.style.setProperty('--h',n.h);
+          b.innerHTML=`<span></span><span>${Math.round(prc(n)*100)}%</span>`;b.firstChild.textContent=n.t;
+          b.title='Ampliar: '+n.t;b.onclick=()=>{stack.push(n);draw()};el.appendChild(b)}
+        const inner=document.createElement('div');inner.style.cssText='position:absolute;inset:0';el.appendChild(inner);
+        cont.appendChild(el);
+        recInto(n,inner,hd+2,2,r.w-4,r.h-hd-4);
+      }else{
+        const el=document.createElement('button'),p=done(n.code)/5;
+        el.className='t'+(p>=.6?' on':'')+(isDue(n.code)?' due':'');
+        el.style.cssText=`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--h:${n.h};--p:${p}`;
+        el.title=n.code+' — '+n.t;
+        el.innerHTML=`<b>${n.code}</b>`+(r.h>=62&&r.w>=70?`<em></em>`:'')+(r.h>=34?`<span class="dots">${steps(n.code).map(s=>`<i class="${s?'f':''}"></i>`).join('')}</span>`:'');
+        const em=el.querySelector('em');if(em)em.textContent=n.t;
+        el.onclick=()=>openPanel(n);
+        cont.appendChild(el);
+      }
+    }
+  }
+  const holder=document.createElement('div');holder.style.cssText='position:absolute;inset:0';map.appendChild(holder);
+  if(focus.kids)recInto(focus,holder,0,0,W,H);else openPanel(focus);
+  head();
+}
+
+function head(){
+  const c=$('#crumbs');c.innerHTML='';
+  stack.forEach((n,i)=>{
+    if(i)c.append('›');
+    if(i===stack.length-1){const s=document.createElement('span');s.className='cur';s.textContent=n.t;c.append(s)}
+    else{const b=document.createElement('button');b.textContent=n.t;b.onclick=()=>{stack=stack.slice(0,i+1);draw()};c.append(b)}
+  });
+  const f=stack[stack.length-1],ls=leavesOf(f),dn=ls.filter(l=>done(l.code)>0).length;
+  const due=ls.filter(l=>isDue(l.code)).length;
+  $('#stats').innerHTML=`<b>${dn}</b>/${ls.length} estudados · <b>${Math.round(prc(f)*100)}%</b>`+(due?` · <span class="dueb">${due} rev. pendente(s)</span>`:'');
+}
+
+function openPanel(n){
+  const p=$('#panel'),s=steps(n.code);
+  p.hidden=false;p.innerHTML='<button id="x" aria-label="Fechar">×</button><h2></h2><p></p><div id="rows"></div>';
+  p.querySelector('h2').textContent=n.code;p.querySelector('p').textContent=n.t;
+  $('#x').onclick=()=>{p.hidden=true};
+  const rows=$('#rows');
+  LABELS.forEach((lb,k)=>{
+    const row=document.createElement('div');row.className='row';
+    const prev=k?s[k-1]:null,due=k&&prev&&!s[k]?addDays(prev,GAPS[k-1]):null;
+    const hint=due?`<span class="hint ${due<=today()?'d':''}">${due<=today()?'Revisar agora':'Sugerida '+fmt(due)}</span>`:'';
+    row.innerHTML=`<label><input type="checkbox" ${s[k]?'checked':''}> ${lb}</label>${hint}<input type="date" value="${s[k]||''}" ${s[k]?'':'hidden'}>`;
+    const [cb,dt]=[row.querySelector('input[type=checkbox]'),row.querySelector('input[type=date]')];
+    const set=v=>{const a=steps(n.code).slice();a[k]=v||null;prog[n.code]=a;save(KP,prog);draw();openPanel(n)};
+    cb.onchange=()=>set(cb.checked?today():null);
+    dt.onchange=()=>set(dt.value);
+    rows.appendChild(row);
+  });
+}
+
+$('#exp').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({progresso:prog},null,1)],{type:'application/json'}));
+  a.download='progresso-estudos-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)};
+let mode='';
+$('#imp').onclick=()=>{mode='p';$('#file').click()};
+$('#jsn').onclick=()=>{mode='j';$('#file').click()};
+$('#file').onchange=e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  f.text().then(t=>{
+    const j=JSON.parse(t);
+    if(mode==='p'){const pr=j.progresso||(Array.isArray(j.niveis)?SYNC.fromExport(j):null);if(!pr)throw 0;prog=pr;save(KP,prog)}
+    else{if(!Array.isArray(j.niveis))throw 0;data=j;save(KD,data);build(data)}
+    $('#panel').hidden=true;draw();
+  }).catch(()=>alert(mode==='p'?'Arquivo inválido.':'O JSON precisa ter a lista "niveis".'));
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#panel').hidden=true});
+let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(draw,80)}).observe($('#map'));
+build(data);draw();
+
+function reloadFromLocal(){
+  const sd=SYNC.rd(SYNC.KB_S,null);
+  if(sd&&Array.isArray(sd.niveis)&&JSON.stringify(sd)!==JSON.stringify(data)){data=sd;build(data)}
+  prog=SYNC.rd(SYNC.KB_P,{});$('#panel').hidden=true;draw();
+}
+SYNC.listen([SYNC.KB_S,SYNC.KB_P],reloadFromLocal);
+window.addEventListener('cloud-sync-updated',reloadFromLocal);
+</script>
+</body>
+</html>

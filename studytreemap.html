@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>StudyTreemap — Mapa de Estudos e Revisões</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151f32',
+              925: '#0b1120',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top, 0);
+      padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .treemap-node {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease, background-color 0.2s ease;
+    }
+    .treemap-leaf:hover {
+      z-index: 25 !important;
+      filter: brightness(1.12);
+      box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.65), 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+    }
+
+    /* Desativa tooltip flutuante em dispositivos touch para abertura direta com 1 toque */
+    @media (hover: none) {
+      #treemap-tooltip { display: none !important; }
+    }
+
+    .mastered-tile {
+      background: linear-gradient(135deg, #047857 0%, #10b981 58%, #d97706 100%);
+      border-color: rgba(251, 191, 36, 0.75) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+    .clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0.5; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .animate-slide-in { animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes fadeUp {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-fade-up { animation: fadeUp 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- CABEÇALHO E PAINEL DE KPIs (sticky apenas em telas médias/grandes para não ocupar a tela do celular) -->
+  <header class="md:sticky md:top-0 z-30 bg-slate-925/95 backdrop-blur-md border-b border-slate-800/90 shadow-lg">
+    <div class="max-w-[1920px] mx-auto px-3 sm:px-5 py-2.5">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        
+        <!-- Marca, Login Nuvem e Ações Mobile -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md shadow-emerald-950/60 shrink-0">
+              <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2.5"></rect>
+                <line x1="3" y1="11" x2="21" y2="11"></line>
+                <line x1="11" y1="11" x2="11" y2="21"></line>
+                <line x1="14" y1="3" x2="14" y2="11"></line>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-none">
+                  Study<span class="text-emerald-400">Treemap</span>
+                </h1>
+                <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  E + 4 Revisões
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1">
+                <a href="index.html" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 underline underline-offset-2">↔ Treemap simples</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slot de Login Google / Status da Nuvem + Botões Mobile -->
+          <div class="flex items-center gap-1.5">
+            <div id="cloud-auth-slot"></div>
+            <div class="flex xl:hidden items-center gap-1">
+              <button onclick="openImportModal()" title="Importar JSON" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              </button>
+              <button onclick="exportProgressJSON()" title="Exportar Progresso (JSON)" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              </button>
+              <button onclick="openResetModal()" title="Resetar Progresso" class="p-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/60 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPIs Compactos -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1 max-w-4xl">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Assuntos Estudados
+              </div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span id="kpi-studied-count" class="text-base font-bold font-mono text-white">0 / 80</span>
+                <span id="kpi-studied-pct" class="text-xs font-semibold text-emerald-400">(0%)</span>
+              </div>
+            </div>
+            <div class="w-16 bg-slate-800 h-2 rounded-full overflow-hidden shrink-0">
+              <div id="kpi-studied-bar" class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex flex-col justify-center">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                Revisões Concluídas
+              </span>
+              <span id="kpi-reviews-count" class="text-xs font-bold font-mono text-teal-300">0 / 320</span>
+            </div>
+            <div class="flex items-center gap-1 mt-1 text-[10px] font-mono">
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/70">R1: <strong id="kpi-r1" class="text-emerald-400">0</strong></span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/70">R2: <strong id="kpi-r2" class="text-emerald-400">0</strong></span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/70">R3: <strong id="kpi-r3" class="text-emerald-400">0</strong></span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/70">R4: <strong id="kpi-r4" class="text-emerald-400">0</strong></span>
+            </div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                100% Dominados (E+4R)
+              </div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span id="kpi-mastered-count" class="text-base font-bold font-mono text-amber-300">0 / 80</span>
+                <span id="kpi-mastered-pct" class="text-xs font-semibold text-amber-400/90">(0%)</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-slate-400">Domínio Total</div>
+              <div id="kpi-overall-pct" class="text-sm font-extrabold font-mono text-emerald-400">0.0%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botões Importar / Exportar / Resetar (Desktop) -->
+        <div class="hidden xl:flex items-center gap-2 shrink-0">
+          <button onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-850 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition shadow-sm">
+            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Importar JSON
+          </button>
+          <button onclick="exportProgressJSON()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition shadow-sm">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Exportar JSON
+          </button>
+          <button onclick="openResetModal()" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 transition" title="Resetar Progresso">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Resetar
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="w-full h-1 bg-slate-900 overflow-hidden">
+      <div id="global-progress-line" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 transition-all duration-300" style="width: 0%"></div>
+    </div>
+  </header>
+
+  <!-- BARRA DE CONTROLES, BUSCA E FILTROS (sticky no topo no celular para navegação rápida) -->
+  <section class="sticky top-0 md:static z-20 bg-slate-900/95 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-[1920px] mx-auto px-3 sm:px-5 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+      
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 shrink-0">
+          <button id="btn-view-treemap" onclick="setViewMode('treemap')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            Mapa
+          </button>
+          <button id="btn-view-list" onclick="setViewMode('list')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            Cards / Lista
+          </button>
+        </div>
+
+        <div class="relative flex-1 min-w-[160px] sm:w-64 md:w-72">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Buscar (ex: OSPF, 14.133)..."
+            oninput="handleSearch(this.value)"
+            class="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500/70 focus:outline-none text-xs text-slate-100 placeholder-slate-500 transition"
+          />
+          <button id="btn-clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
+          <button data-filter="all" onclick="setStatusFilter('all')" class="filter-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-white transition whitespace-nowrap">
+            Todos
+          </button>
+          <button data-filter="unstudied" onclick="setStatusFilter('unstudied')" class="filter-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition whitespace-nowrap">
+            Não Estudados
+          </button>
+          <button data-filter="in_progress" onclick="setStatusFilter('in_progress')" class="filter-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition whitespace-nowrap">
+            Faltam Rev.
+          </button>
+          <button data-filter="mastered" onclick="setStatusFilter('mastered')" class="filter-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition whitespace-nowrap">
+            100% Dominados
+          </button>
+        </div>
+
+        <div id="weight-control-wrapper" class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1 rounded-xl border border-slate-800">
+          <span class="text-[11px] text-slate-400 hidden sm:inline">Tamanho:</span>
+          <select id="weight-mode-select" onchange="setWeightMode(this.value)" class="bg-transparent text-xs font-semibold text-slate-200 focus:outline-none cursor-pointer">
+            <option value="uniform" class="bg-slate-900">Tamanho Uniforme</option>
+            <option value="pending" class="bg-slate-900">Proporcional (Priorizar Pendentes)</option>
+            <option value="progress" class="bg-slate-900">Proporcional (Destacar Domínio)</option>
+          </select>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- SUB-BARRA: BREADCRUMB DRILL-DOWN & LEGENDA -->
+  <div class="bg-slate-925 border-b border-slate-800/70">
+    <div class="max-w-[1920px] mx-auto px-3 sm:px-5 py-2 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+      <nav aria-label="Navegação Hierárquica" class="flex items-center flex-wrap gap-1.5 text-xs">
+        <span class="text-slate-500 font-medium mr-0.5 flex items-center gap-1">
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/></svg>
+          Filtro Nível:
+        </span>
+        <div id="breadcrumb-container" class="flex items-center flex-wrap gap-1"></div>
+      </nav>
+
+      <div class="hidden sm:flex items-center flex-wrap gap-2 text-[10px] text-slate-400">
+        <span class="font-semibold text-slate-300">Domínio:</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-800 border border-slate-600"></span>0/5</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:#065f46"></span>1/5 E</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:#0d9488"></span>2/5 +R1</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:#059669"></span>3/5 +R2</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm" style="background:#10b981"></span>4/5 +R3</span>
+        <span class="inline-flex items-center gap-1 text-amber-300 font-semibold"><span class="w-2.5 h-2.5 rounded-sm mastered-tile border border-amber-400"></span>5/5 Dominado</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ÁREA PRINCIPAL -->
+  <main class="flex-1 flex flex-col max-w-[1920px] w-full mx-auto px-2 sm:px-4 py-3">
+    <div id="treemap-view" class="flex-1 flex flex-col">
+      <div id="treemap-wrapper" class="relative w-full flex-1 min-h-[520px] lg:min-h-[650px] bg-slate-925 rounded-2xl border border-slate-800/90 shadow-2xl overflow-hidden select-none"></div>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+        <span>💡 Toque no cabeçalho de um <strong>Nível</strong> ou <strong>Tópico</strong> para dar zoom, ou toque em um assunto para abrir anotações e revisões.</span>
+      </div>
+    </div>
+
+    <div id="list-view" class="hidden flex-1 space-y-4 pb-10"></div>
+  </main>
+
+  <div id="treemap-tooltip" class="fixed z-50 pointer-events-none hidden max-w-sm w-80 bg-slate-900/95 backdrop-blur-md border border-slate-700/90 rounded-2xl p-3.5 shadow-2xl text-xs transition-opacity duration-100"></div>
+
+  <!-- DRAWER LATERAL DE DETALHES -->
+  <div id="detail-backdrop" onclick="closeDetailDrawer()" class="fixed inset-0 z-40 bg-black/65 backdrop-blur-xs hidden transition-opacity"></div>
+  <aside id="detail-drawer" class="fixed top-0 right-0 z-50 h-[100dvh] w-full sm:w-[460px] bg-slate-900 border-l border-slate-800 shadow-2xl hidden flex-col">
+    <div class="px-4 sm:px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-925">
+      <div class="flex items-center gap-2">
+        <span id="drawer-code-badge" class="px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">1.1</span>
+        <span id="drawer-score-badge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">0/5 Etapas</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="navigateDrawerItem(-1)" title="Assunto Anterior" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button onclick="navigateDrawerItem(1)" title="Próximo Assunto" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button onclick="closeDetailDrawer()" title="Fechar" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 transition ml-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="drawer-body" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+      <div>
+        <div id="drawer-hierarchy" class="text-[11px] font-medium text-slate-400 space-y-0.5 mb-2"></div>
+        <h2 id="drawer-title" class="text-base font-bold text-white leading-snug"></h2>
+      </div>
+
+      <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5">
+        <div class="flex items-center justify-between text-xs mb-2">
+          <span class="font-semibold text-slate-300">Nível de Domínio do Assunto</span>
+          <span id="drawer-pct-label" class="font-mono font-bold text-emerald-400">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="drawer-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-800/80">
+          <button onclick="markAllDrawerStages(true)" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 py-1 transition">
+            ✓ Concluir Todas (100%)
+          </button>
+          <button onclick="markAllDrawerStages(false)" class="text-xs font-semibold text-slate-400 hover:text-rose-300 py-1 transition">
+            Limpar Marcações
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Ciclo de Estudo e Revisões</h3>
+        <div id="drawer-stages-list" class="space-y-2"></div>
+      </div>
+
+      <div class="space-y-2 pb-6">
+        <div class="flex items-center justify-between">
+          <label for="drawer-notes" class="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Anotações Pessoais / Resumo / Links
+          </label>
+          <span id="drawer-notes-saved" class="text-[11px] text-emerald-400 opacity-0 transition-opacity">✓ Salvo</span>
+        </div>
+        <textarea
+          id="drawer-notes"
+          rows="5"
+          placeholder="Escreva pontos-chave, fórmulas, comandos, macetes ou links de materiais de revisão..."
+          oninput="handleDrawerNotesInput(this.value)"
+          class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500/70 focus:outline-none p-3 text-sm sm:text-xs text-slate-100 placeholder-slate-500 leading-relaxed resize-y"
+        ></textarea>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MODAL DE IMPORTAÇÃO DE JSON -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-925">
+        <div>
+          <h3 class="text-base font-bold text-white">Importar Edital ou Backup (JSON)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Aceita o formato padrão <code class="text-emerald-400">{ "niveis": [...] }</code> ou backup exportado.</p>
+        </div>
+        <button onclick="closeImportModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950 border border-dashed border-slate-700">
+          <div class="text-xs text-slate-300">
+            <span class="font-semibold text-white block">Selecionar arquivo .json do aparelho</span>
+            <span class="text-slate-400">O conteúdo será carregado no campo abaixo.</span>
+          </div>
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shrink-0">
+            Escolher Arquivo
+            <input type="file" accept=".json,application/json" onchange="handleJSONFileUpload(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="import-json-textarea" class="text-xs font-semibold text-slate-300">Ou cole o conteúdo JSON aqui:</label>
+            <button onclick="fillDefaultJSONIntoModal()" class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300">
+              Restaurar JSON Padrão
+            </button>
+          </div>
+          <textarea
+            id="import-json-textarea"
+            rows="8"
+            placeholder='{ "niveis": [ { "nivel": 1, "titulo": "...", "topicos": [ ... ] } ] }'
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:outline-none p-3 font-mono text-xs text-slate-200 placeholder-slate-600"
+          ></textarea>
+          <p id="import-error-msg" class="hidden mt-2 text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-lg px-3 py-2"></p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button onclick="closeImportModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Cancelar
+          </button>
+          <button onclick="confirmImportJSON()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 transition">
+            Aplicar e Salvar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE RESET -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-fade-up">
+      <div class="p-5 space-y-4">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Resetar Todo o Progresso?</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              Esta ação irá desmarcar todos os estudos iniciais, as 4 revisões (R1–R4) e apagar as anotações salvas. Exporte um backup JSON antes se desejar.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-slate-800">
+          <button onclick="closeResetModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Cancelar
+          </button>
+          <button onclick="resetProgressOnly()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+            Zerar Progresso Atual
+          </button>
+          <button onclick="resetToDefaultAll()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 transition">
+            Restaurar Edital Padrão
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- PONTE LOCAL + GATILHO PARA NUVEM -->
+  <script>
+const SYNC=(()=>{
+  const KA_S='studytreemap_syllabus_v1',KA_P='studytreemap_progress_v1';
+  const KB_S='treemap-estudos-dados',KB_P='treemap-estudos-progresso';
+  const FLAG='estudos-ponte-v1',K=['studied','r1','r2','r3','r4'];
+  const rd=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??f}catch(e){return f}};
+  const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  const today=()=>new Date().toLocaleDateString('sv');
+  const day=i=>i?new Date(i).toLocaleDateString('sv'):null;
+  const iso=(d,old)=>old&&day(old)===d?old:new Date(d+'T12:00:00').toISOString();
+  const valid=s=>s&&Array.isArray(s.niveis)&&s.niveis.length>0;
+  const items=syl=>{const o=[];((syl&&syl.niveis)||[]).forEach(n=>(n.topicos||[]).forEach(t=>(t.itens||[]).forEach(it=>o.push({id:n.nivel+'::'+t.numero+'::'+it.codigo,code:String(it.codigo)}))));return o};
+  const aToB=(pa,syl)=>{const o={};items(syl).forEach(({id,code})=>{const p=pa[id];if(!p)return;const s=K.map(k=>p[k]?(day(p[k+'At'])||today()):null);if(s.some(Boolean))o[code]=s});return o};
+  const bToA=(pb,syl,pa)=>{const o={};items(syl).forEach(({id,code})=>{const old=pa[id],s=pb[code];if(!s&&!(old&&old.notes))return;const r={notes:(old&&old.notes)||''};K.forEach((k,i)=>{const d=s&&s[i];r[k]=!!d;r[k+'At']=d?iso(d,old&&old[k+'At']):null});o[id]=r});return o};
+  const fromExport=j=>{const o={};((j&&j.niveis)||[]).forEach(n=>(n.topicos||[]).forEach(t=>(t.itens||[]).forEach(it=>{const p=it.progresso;if(!p)return;const s=K.map(k=>p[k]?(day(p[k+'At'])||today()):null);if(s.some(Boolean))o[String(it.codigo)]=s})));return o};
+  const union=(x,y)=>{const o={};new Set([...Object.keys(x),...Object.keys(y)]).forEach(c=>{const a=x[c]||[],b=y[c]||[];o[c]=[0,1,2,3,4].map(i=>(a[i]&&b[i])?(a[i]<b[i]?a[i]:b[i]):(a[i]||b[i]||null))});return o};
+  function init(mySyl){
+    if(localStorage.getItem(FLAG))return;
+    const syl=[rd(KA_S,null),rd(KB_S,null),mySyl].find(valid);if(!syl)return;
+    const pa=rd(KA_P,{}),pb=rd(KB_P,{}),m=union(aToB(pa,syl),pb);
+    wr(KA_S,syl);wr(KB_S,syl);wr(KB_P,m);wr(KA_P,bToA(m,syl,pa));
+    try{localStorage.setItem(FLAG,'1')}catch(e){}
+  }
+  const pushFromA=(syl,pa)=>{wr(KB_S,syl);wr(KB_P,aToB(pa,syl));if(window.CLOUD_SYNC)window.CLOUD_SYNC.schedulePush()};
+  const pushFromB=(data,pb)=>{wr(KA_S,data);wr(KA_P,bToA(pb,data,rd(KA_P,{})));if(window.CLOUD_SYNC)window.CLOUD_SYNC.schedulePush()};
+  const listen=(keys,cb)=>{let t;window.addEventListener('storage',e=>{if(e.key&&!keys.includes(e.key))return;clearTimeout(t);t=setTimeout(cb,80)})};
+  return{init,pushFromA,pushFromB,aToB,bToA,fromExport,listen,rd,KA_S,KA_P,KB_S,KB_P};
+})();
+window.SYNC = SYNC;
+  </script>
+
+  <!-- CONEXÃO FIREBASE NUVEM -->
+  <script type="module" src="./cloud-sync.js"></script>
+
+  <script>
+    const DEFAULT_SYLLABUS_JSON = {
+      "niveis": [
+        {
+          "nivel": 1,
+          "titulo": "LÓGICA DIGITAL E FUNDAMENTOS DE COMPUTAÇÃO",
+          "topicos": [
+            {
+              "numero": "1",
+              "titulo": "Lógica digital",
+              "itens": [
+                { "codigo": "1.1", "descricao": "Conversão entre bases numéricas (decimal, binária, hexadecimal)" },
+                { "codigo": "1.2", "descricao": "Álgebra de Boole e portas lógicas" },
+                { "codigo": "1.3", "descricao": "Algoritmos, fluxogramas, estruturas de decisão e repetição" }
+              ]
+            },
+            {
+              "numero": "2",
+              "titulo": "Fundamentos de computação",
+              "itens": [
+                { "codigo": "2.1", "descricao": "Componentes de um computador (hardware e software)" },
+                { "codigo": "2.2", "descricao": "Sistemas de entrada, saída e armazenamento" },
+                { "codigo": "2.3", "descricao": "Organização e arquitetura de computadores" },
+                { "codigo": "2.4", "descricao": "Características dos principais processadores do mercado" },
+                { "codigo": "2.5", "descricao": "Processadores de múltiplos núcleos" },
+                { "codigo": "2.6", "descricao": "Princípios de sistemas operacionais" }
+              ]
+            },
+            {
+              "numero": "3",
+              "titulo": "Arquivos, RAID e virtualização (conceito)",
+              "itens": [
+                { "codigo": "3.1", "descricao": "Sistemas de arquivos FAT12, FAT16, FAT32, NTFS, EXT2 e EXT3 (características, metadados e organização física)" },
+                { "codigo": "3.2", "descricao": "RAID: tipos, características e aplicações" },
+                { "codigo": "3.3", "descricao": "Virtualização de plataformas: emuladores, máquinas virtuais, paravirtualização" }
+              ]
+            }
+          ]
+        },
+        {
+          "nivel": 2,
+          "titulo": "REDES DE COMPUTADORES",
+          "topicos": [
+            {
+              "numero": "4",
+              "titulo": "Fundamentos de redes",
+              "itens": [
+                { "codigo": "4.1", "descricao": "Tipos e meios de transmissão e de cabeamento" },
+                { "codigo": "4.2", "descricao": "Tecnologias de redes locais e de longa distância (LAN, MAN e WAN)" },
+                { "codigo": "4.3", "descricao": "Elementos de interconexão (gateways, hubs, repetidores, bridges, switches e roteadores)" },
+                { "codigo": "4.4", "descricao": "Modelo de referência OSI" },
+                { "codigo": "4.5", "descricao": "Arquitetura cliente/servidor" }
+              ]
+            },
+            {
+              "numero": "5",
+              "titulo": "Arquitetura TCP/IP e serviços",
+              "itens": [
+                { "codigo": "5.1", "descricao": "Protocolos, segmentação e endereçamento" },
+                { "codigo": "5.2", "descricao": "Serviço DNS e entidades de registros" },
+                { "codigo": "5.3", "descricao": "DHCP, Web, e-mail e Proxy (princípios e protocolos)" }
+              ]
+            },
+            {
+              "numero": "6",
+              "titulo": "Redes locais, sem fio e voz",
+              "itens": [
+                { "codigo": "6.1", "descricao": "Redes Locais Virtuais (VLAN)" },
+                { "codigo": "6.2", "descricao": "Wireless 802.11a, 802.11b, 802.11g, 802.11n e 802.11ac" },
+                { "codigo": "6.3", "descricao": "Voz sobre IP (VoIP)" }
+              ]
+            },
+            {
+              "numero": "7",
+              "titulo": "Roteamento e IPv6",
+              "itens": [
+                { "codigo": "7.1", "descricao": "Conceitos do protocolo IPv6" },
+                { "codigo": "7.2", "descricao": "Roteamento IP na Internet" },
+                { "codigo": "7.3", "descricao": "Conceitos dos protocolos de roteamento OSPF e BGP" }
+              ]
+            },
+            {
+              "numero": "8",
+              "titulo": "MPLS",
+              "itens": [
+                { "codigo": "8.1", "descricao": "Conceitos do MultiProtocol Label Switching (MPLS)" }
+              ]
+            }
+          ]
+        },
+        {
+          "nivel": 3,
+          "titulo": "GESTÃO E ENGENHARIA DE SOFTWARE",
+          "topicos": [
+            {
+              "numero": "9",
+              "titulo": "Engenharia de software",
+              "itens": [
+                { "codigo": "9.1", "descricao": "Software: importância, crise, mitos, ciclo de vida" },
+                { "codigo": "9.2", "descricao": "Arquitetura e projeto de sistemas, análise de requisitos, análise e modelagem de dados, aspectos fundamentais do projeto de software" },
+                { "codigo": "9.3", "descricao": "Garantia de qualidade, testes, manutenção, gerenciamento de configuração" },
+                { "codigo": "9.4", "descricao": "Gerência de projetos: métricas de produtividade e qualidade, estimativas, análise de risco, cronograma, aquisição, reengenharia" },
+                { "codigo": "9.5", "descricao": "Requisitos de segurança, documentação, controle de versões, auditoria do código fonte, homologação, implantação, manutenção e evolução" }
+              ]
+            },
+            {
+              "numero": "10",
+              "titulo": "Gerenciamento de projetos de TI",
+              "itens": [
+                { "codigo": "10.1", "descricao": "PMBOK v5: conceitos de gerenciamento de projetos, ciclo de vida de projeto, conceitos básicos e estrutura" }
+              ]
+            },
+            {
+              "numero": "11",
+              "titulo": "Governança e gestão de serviços de TI",
+              "itens": [
+                { "codigo": "11.1", "descricao": "ITIL 4: conceitos fundamentais, sistema de valor de serviço, cadeia de valor de serviço, práticas de gestão" },
+                { "codigo": "11.2", "descricao": "COBIT 2019: aspectos gerais, estrutura, conceitos, princípios, objetivos de governança e de gestão" }
+              ]
+            },
+            {
+              "numero": "12",
+              "titulo": "Contratação de soluções de TIC",
+              "itens": [
+                { "codigo": "12.1", "descricao": "Lei nº 14.133/2021 (base)" },
+                { "codigo": "12.2", "descricao": "IN SGD/ME nº 94/2022 e suas alterações, lida à luz da Lei 14.133" }
+              ]
+            }
+          ]
+        },
+        {
+          "nivel": 4,
+          "titulo": "SISTEMAS OPERACIONAIS E SERVIÇOS DE DIRETÓRIO",
+          "topicos": [
+            {
+              "numero": "13",
+              "titulo": "Linux e Windows",
+              "itens": [
+                { "codigo": "13.1", "descricao": "Linux Debian, Linux Suse, Windows Server 2012" },
+                { "codigo": "13.2", "descricao": "Aprofundar NTFS, EXT2/3/4 e LVM" },
+                { "codigo": "13.3", "descricao": "Compartilhamento de arquivos: CIFS, SMB e NFS" },
+                { "codigo": "13.4", "descricao": "Configuração, gerenciamento e segurança de redes Windows e Linux" }
+              ]
+            },
+            {
+              "numero": "14",
+              "titulo": "Shell Script",
+              "itens": [
+                { "codigo": "14.1", "descricao": "Script Bash, Powershell e Groovy" }
+              ]
+            },
+            {
+              "numero": "15",
+              "titulo": "Serviços de diretório",
+              "itens": [
+                { "codigo": "15.1", "descricao": "LDAP: Microsoft Active Directory, OpenLDAP" }
+              ]
+            }
+          ]
+        },
+        {
+          "nivel": 5,
+          "titulo": "BANCO DE DADOS",
+          "topicos": [
+            {
+              "numero": "16",
+              "titulo": "Banco de dados",
+              "itens": [
+                { "codigo": "16.1", "descricao": "Conceitos, arquitetura, bancos relacionais, modelo relacional: visões" },
+                { "codigo": "16.2", "descricao": "Projeto de bancos de dados" },
+                { "codigo": "16.3", "descricao": "Gerenciamento de transações e segurança" },
+                { "codigo": "16.4", "descricao": "Bancos distribuídos, orientados a objetos e relacional/objeto" },
+                { "codigo": "16.5", "descricao": "Configuração, administração e tunning: MySQL, SQL Server e Postgres" }
+              ]
+            }
+          ]
+        },
+        {
+          "nivel": 6,
+          "titulo": "SEGURANÇA DA INFORMAÇÃO",
+          "topicos": [
+            {
+              "numero": "17",
+              "titulo": "Conceitos e ameaças",
+              "itens": [
+                { "codigo": "17.1", "descricao": "Confidencialidade, integridade e disponibilidade" },
+                { "codigo": "17.2", "descricao": "Cartilha de segurança para internet do CERT.br" },
+                { "codigo": "17.3", "descricao": "Malwares: vírus, cavalos de troia, adware, spyware, backdoors, keyloggers, worms, bots, botnets, rootkits" },
+                { "codigo": "17.4", "descricao": "Ataques: DDoS, DoS, IP spoofing, port scan, session hijacking, buffer overflow, SQL Injection, cross-site scripting, spear phishing, APT" },
+                { "codigo": "17.5", "descricao": "Backup e recuperação de dados" }
+              ]
+            },
+            {
+              "numero": "18",
+              "titulo": "Normas e gestão de segurança",
+              "itens": [
+                { "codigo": "18.1", "descricao": "ISO 27000: 27001, 27002, 27003, 27004 e 27005" },
+                { "codigo": "18.2", "descricao": "Políticas de segurança da informação e Sistema de Gestão de Segurança da Informação" },
+                { "codigo": "18.3", "descricao": "Gestão de riscos, de ativos e de continuidade de negócio" },
+                { "codigo": "18.4", "descricao": "Gerenciamento de incidentes de segurança da informação" }
+              ]
+            },
+            {
+              "numero": "19",
+              "titulo": "Criptografia",
+              "itens": [
+                { "codigo": "19.1", "descricao": "Conceitos básicos e aplicações" },
+                { "codigo": "19.2", "descricao": "Criptografia simétrica e assimétrica, principais algoritmos" },
+                { "codigo": "19.3", "descricao": "Protocolos criptográficos" },
+                { "codigo": "19.4", "descricao": "Assinatura e certificação digital" },
+                { "codigo": "19.5", "descricao": "OpenSSL" }
+              ]
+            },
+            {
+              "numero": "20",
+              "titulo": "Segurança de redes",
+              "itens": [
+                { "codigo": "20.1", "descricao": "Firewall, IDS/IPS, antivírus, NAT, VPN, Proxy" },
+                { "codigo": "20.2", "descricao": "Monitoramento e análise de tráfego, uso de sniffers, traffic shaping" },
+                { "codigo": "20.3", "descricao": "Tráfego de dados de serviços e programas usados na Internet" },
+                { "codigo": "20.4", "descricao": "Segurança contra ataques e ameaças da Internet a redes sem fio" }
+              ]
+            },
+            {
+              "numero": "21",
+              "titulo": "Análise de protocolos e serviços",
+              "itens": [
+                { "codigo": "21.1", "descricao": "HTTP, HTTPS, SSL/TLS, SMTP, POP3, IMAP, DNS, DHCP, FTP" },
+                { "codigo": "21.2", "descricao": "LDAP v.3, ICAP, NTP v4, EAP, PEAP, SNMP, Voz sobre IP (VoIP)" }
+              ]
+            }
+          ]
+        },
+        {
+          "nivel": 7,
+          "titulo": "INFRAESTRUTURA AVANÇADA",
+          "topicos": [
+            {
+              "numero": "22",
+              "titulo": "Servidores web e de aplicação",
+              "itens": [
+                { "codigo": "22.1", "descricao": "Apache e Internet Information Service" },
+                { "codigo": "22.2", "descricao": "JEE: visão geral das tecnologias" },
+                { "codigo": "22.3", "descricao": "JBoss e Tomcat: instalação e configuração, administração, segurança, tunning, clusterização e mensageria" }
+              ]
+            },
+            {
+              "numero": "23",
+              "titulo": "Virtualização, armazenamento e backup",
+              "itens": [
+                { "codigo": "23.1", "descricao": "VMware, KVM" },
+                { "codigo": "23.2", "descricao": "SAN, NAS, RAID, Multipathing, EMC PowerPath" },
+                { "codigo": "23.3", "descricao": "Deduplicação" },
+                { "codigo": "23.4", "descricao": "Information Lifecycle Management" }
+              ]
+            },
+            {
+              "numero": "24",
+              "titulo": "Alta disponibilidade, nuvem e operação",
+              "itens": [
+                { "codigo": "24.1", "descricao": "Computação em aglomerados (Cluster) e em grades (Grids)" },
+                { "codigo": "24.2", "descricao": "Alta Disponibilidade e Escalabilidade: clusterização, balanceamento de carga, fail over, replicação de estados" },
+                { "codigo": "24.3", "descricao": "Noções sobre computação na nuvem e noções gerais sobre DevOps" },
+                { "codigo": "24.4", "descricao": "Implantação de ambientes de produção e em nuvem: monitoramento, identificação de potenciais problemas e determinação de causas" },
+                { "codigo": "24.5", "descricao": "Monitoramento e auditoria, técnicas para detecção de problemas e otimização de desempenho" }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    const LEVEL_ACCENTS = [
+      { border: '#38bdf8', badgeBg: 'rgba(56, 189, 248, 0.16)', text: '#7dd3fc' },
+      { border: '#818cf8', badgeBg: 'rgba(129, 140, 248, 0.16)', text: '#a5b4fc' },
+      { border: '#c084fc', badgeBg: 'rgba(192, 132, 252, 0.16)', text: '#d8b4fe' },
+      { border: '#fb7185', badgeBg: 'rgba(251, 113, 133, 0.16)', text: '#fda4af' },
+      { border: '#fbbf24', badgeBg: 'rgba(251, 191, 36, 0.16)', text: '#fde68a' },
+      { border: '#34d399', badgeBg: 'rgba(52, 211, 153, 0.16)', text: '#6ee7b7' },
+      { border: '#22d3ee', badgeBg: 'rgba(34, 211, 238, 0.16)', text: '#67e8f9' },
+    ];
+
+    function getLevelAccent(nivelNum) {
+      const idx = Math.abs((Number(nivelNum) || 1) - 1) % LEVEL_ACCENTS.length;
+      return LEVEL_ACCENTS[idx];
+    }
+
+    const STORAGE_KEY_SYLLABUS = 'studytreemap_syllabus_v1';
+    const STORAGE_KEY_PROGRESS = 'studytreemap_progress_v1';
+
+    let appState = {
+      syllabus: null,
+      progress: {},
+      viewMode: window.innerWidth < 768 ? 'list' : 'treemap', // No celular abre direto nos Cards para facilitar o toque
+      zoomNivel: null,
+      zoomTopico: null,
+      searchQuery: '',
+      statusFilter: 'all',
+      weightMode: 'uniform',
+      activeDrawerItemId: null,
+    };
+
+    function makeItemId(nivelNum, topicoNum, codigo) {
+      return `${nivelNum}::${topicoNum}::${codigo}`;
+    }
+
+    function getItemProgress(itemId) {
+      if (!appState.progress[itemId]) {
+        appState.progress[itemId] = {
+          studied: false, studiedAt: null,
+          r1: false, r1At: null,
+          r2: false, r2At: null,
+          r3: false, r3At: null,
+          r4: false, r4At: null,
+          notes: ''
+        };
+      }
+      return appState.progress[itemId];
+    }
+
+    function getItemScore(prog) {
+      return (prog.studied ? 1 : 0) + (prog.r1 ? 1 : 0) + (prog.r2 ? 1 : 0) + (prog.r3 ? 1 : 0) + (prog.r4 ? 1 : 0);
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SYLLABUS, JSON.stringify(appState.syllabus));
+        localStorage.setItem(STORAGE_KEY_PROGRESS, JSON.stringify(appState.progress));
+        SYNC.pushFromA(appState.syllabus, appState.progress);
+      } catch (err) {
+        console.error('Erro ao salvar no localStorage:', err);
+      }
+    }
+
+    function loadFromStorage() {
+      try {
+        const savedSyllabus = localStorage.getItem(STORAGE_KEY_SYLLABUS);
+        const savedProgress = localStorage.getItem(STORAGE_KEY_PROGRESS);
+        if (savedSyllabus) {
+          const parsed = JSON.parse(savedSyllabus);
+          if (parsed && Array.isArray(parsed.niveis)) appState.syllabus = parsed;
+        }
+        if (!appState.syllabus) appState.syllabus = structuredClone(DEFAULT_SYLLABUS_JSON);
+        if (savedProgress) {
+          const parsedProg = JSON.parse(savedProgress);
+          if (parsedProg && typeof parsedProg === 'object') appState.progress = parsedProg;
+        }
+      } catch (err) {
+        appState.syllabus = structuredClone(DEFAULT_SYLLABUS_JSON);
+        appState.progress = {};
+      }
+    }
+
+    function formatDateTimeBR(isoString) {
+      if (!isoString) return '';
+      try {
+        const d = new Date(isoString);
+        return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return isoString;
+      }
+    }
+
+    function getTileVisualStyle(score, levelAccent) {
+      switch (score) {
+        case 0: return { bg: '#1e293b', border: levelAccent.border + '66', textPrimary: '#f1f5f9', textSecondary: '#94a3b8', extraClass: '' };
+        case 1: return { bg: '#065f46', border: '#10b98180', textPrimary: '#ecfdf5', textSecondary: '#a7f3d0', extraClass: '' };
+        case 2: return { bg: '#0d9488', border: '#2dd4bf99', textPrimary: '#ffffff', textSecondary: '#ccfbf1', extraClass: '' };
+        case 3: return { bg: '#059669', border: '#34d399b3', textPrimary: '#ffffff', textSecondary: '#d1fae5', extraClass: '' };
+        case 4: return { bg: '#10b981', border: '#6ee7b7cc', textPrimary: '#042f2e', textSecondary: '#064e3b', extraClass: '' };
+        case 5:
+        default: return { bg: '#059669', border: '#fbbf24', textPrimary: '#ffffff', textSecondary: '#fef3c7', extraClass: 'mastered-tile' };
+      }
+    }
+
+    function toggleStage(itemId, stageKey) {
+      const prog = getItemProgress(itemId);
+      const nextVal = !prog[stageKey];
+      const nowIso = new Date().toISOString();
+      prog[stageKey] = nextVal;
+      prog[`${stageKey}At`] = nextVal ? nowIso : null;
+
+      if (nextVal && ['r1', 'r2', 'r3', 'r4'].includes(stageKey) && !prog.studied) {
+        prog.studied = true;
+        prog.studiedAt = nowIso;
+        showToast(`Estudo inicial marcado automaticamente ao concluir ${stageKey.toUpperCase()}!`, 'info');
+      }
+
+      saveToStorage();
+      refreshAllViews();
+      if (appState.activeDrawerItemId === itemId) renderDetailDrawerContent(itemId);
+    }
+
+    function itemMatchesFilters(item, topico, nivel, prog) {
+      const score = getItemScore(prog);
+      if (appState.statusFilter === 'unstudied' && score !== 0) return false;
+      if (appState.statusFilter === 'in_progress' && !(prog.studied && score < 5)) return false;
+      if (appState.statusFilter === 'mastered' && score !== 5) return false;
+
+      const q = appState.searchQuery.trim().toLowerCase();
+      if (q) {
+        const haystack = `${item.codigo} ${item.descricao} ${topico.numero} ${topico.titulo} ${nivel.titulo}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    }
+
+    function getItemWeight(prog) {
+      const score = getItemScore(prog);
+      if (appState.weightMode === 'pending') return 6 - score;
+      if (appState.weightMode === 'progress') return 1 + score;
+      return 1;
+    }
+
+    function getAllFlattenedItems() {
+      const list = [];
+      for (const nivel of appState.syllabus.niveis) {
+        for (const topico of nivel.topicos) {
+          for (const item of topico.itens) {
+            const id = makeItemId(nivel.nivel, topico.numero, item.codigo);
+            list.push({ id, nivel, topico, item, prog: getItemProgress(id) });
+          }
+        }
+      }
+      return list;
+    }
+
+    function updateKPIs() {
+      const all = getAllFlattenedItems();
+      const totalItems = all.length;
+      const totalPossibleReviews = totalItems * 4;
+      const totalPossibleSteps = totalItems * 5;
+
+      let studiedCount = 0, r1Count = 0, r2Count = 0, r3Count = 0, r4Count = 0, masteredCount = 0, totalCompletedSteps = 0;
+
+      for (const entry of all) {
+        const p = entry.prog;
+        const score = getItemScore(p);
+        totalCompletedSteps += score;
+        if (p.studied) studiedCount++;
+        if (p.r1) r1Count++;
+        if (p.r2) r2Count++;
+        if (p.r3) r3Count++;
+        if (p.r4) r4Count++;
+        if (score === 5) masteredCount++;
+      }
+
+      const reviewsDone = r1Count + r2Count + r3Count + r4Count;
+      const studiedPct = totalItems > 0 ? Math.round((studiedCount / totalItems) * 100) : 0;
+      const masteredPct = totalItems > 0 ? Math.round((masteredCount / totalItems) * 100) : 0;
+      const overallPct = totalPossibleSteps > 0 ? ((totalCompletedSteps / totalPossibleSteps) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpi-studied-count').textContent = `${studiedCount} / ${totalItems}`;
+      document.getElementById('kpi-studied-pct').textContent = `(${studiedPct}%)`;
+      document.getElementById('kpi-studied-bar').style.width = `${studiedPct}%`;
+
+      document.getElementById('kpi-reviews-count').textContent = `${reviewsDone} / ${totalPossibleReviews}`;
+      document.getElementById('kpi-r1').textContent = r1Count;
+      document.getElementById('kpi-r2').textContent = r2Count;
+      document.getElementById('kpi-r3').textContent = r3Count;
+      document.getElementById('kpi-r4').textContent = r4Count;
+
+      document.getElementById('kpi-mastered-count').textContent = `${masteredCount} / ${totalItems}`;
+      document.getElementById('kpi-mastered-pct').textContent = `(${masteredPct}%)`;
+      document.getElementById('kpi-overall-pct').textContent = `${overallPct}%`;
+      document.getElementById('global-progress-line').style.width = `${overallPct}%`;
+    }
+
+    function computeSquarifiedLayout(nodes, containerRect) {
+      const { x, y, width, height } = containerRect;
+      if (!nodes || nodes.length === 0 || width <= 0 || height <= 0) return [];
+      const totalValue = nodes.reduce((sum, n) => sum + n.value, 0);
+      if (totalValue <= 0) return [];
+
+      const sorted = [...nodes].sort((a, b) => b.value - a.value);
+      const totalArea = width * height;
+      const scaled = sorted.map(n => ({ ...n, area: (n.value / totalValue) * totalArea }));
+      const results = [];
+
+      function worstRatio(row, shortSide) {
+        if (row.length === 0 || shortSide <= 0) return Infinity;
+        let sum = 0, maxA = 0, minA = Infinity;
+        for (const item of row) {
+          sum += item.area;
+          if (item.area > maxA) maxA = item.area;
+          if (item.area < minA) minA = item.area;
+        }
+        if (minA <= 0) return Infinity;
+        const s2 = sum * sum, w2 = shortSide * shortSide;
+        return Math.max((w2 * maxA) / s2, s2 / (w2 * minA));
+      }
+
+      function layoutRow(row, rect) {
+        const rowArea = row.reduce((s, item) => s + item.area, 0);
+        if (rect.width >= rect.height) {
+          const stripWidth = rect.height > 0 ? rowArea / rect.height : 0;
+          let curY = rect.y;
+          for (const item of row) {
+            const itemH = stripWidth > 0 ? item.area / stripWidth : 0;
+            results.push({ ...item, rect: { x: rect.x, y: curY, width: stripWidth, height: itemH } });
+            curY += itemH;
+          }
+          return { x: rect.x + stripWidth, y: rect.y, width: Math.max(0, rect.width - stripWidth), height: rect.height };
+        } else {
+          const stripHeight = rect.width > 0 ? rowArea / rect.width : 0;
+          let curX = rect.x;
+          for (const item of row) {
+            const itemW = stripHeight > 0 ? item.area / stripHeight : 0;
+            results.push({ ...item, rect: { x: curX, y: rect.y, width: itemW, height: stripHeight } });
+            curX += itemW;
+          }
+          return { x: rect.x, y: rect.y + stripHeight, width: rect.width, height: Math.max(0, rect.height - stripHeight) };
+        }
+      }
+
+      let remaining = [...scaled];
+      let currentRect = { x, y, width, height };
+      let currentRow = [];
+
+      while (remaining.length > 0) {
+        const shortSide = Math.min(currentRect.width, currentRect.height);
+        const nextItem = remaining[0];
+        if (currentRow.length === 0) {
+          currentRow.push(remaining.shift());
+        } else {
+          const currentWorst = worstRatio(currentRow, shortSide);
+          const candidateWorst = worstRatio([...currentRow, nextItem], shortSide);
+          if (candidateWorst <= currentWorst) {
+            currentRow.push(remaining.shift());
+          } else {
+            currentRect = layoutRow(currentRow, currentRect);
+            currentRow = [];
+          }
+        }
+      }
+      if (currentRow.length > 0) layoutRow(currentRow, currentRect);
+      return results;
+    }
+
+    function renderBreadcrumb() {
+      const container = document.getElementById('breadcrumb-container');
+      const parts = [];
+      const isRoot = appState.zoomNivel === null;
+      parts.push(`
+        <button onclick="setZoom(null, null)" class="px-2 py-0.5 rounded-lg font-semibold transition ${
+          isRoot ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300'
+        }">Todos os Níveis</button>
+      `);
+
+      if (appState.zoomNivel !== null) {
+        const nivelObj = appState.syllabus.niveis.find(n => String(n.nivel) === String(appState.zoomNivel));
+        if (nivelObj) {
+          const isNivelActive = appState.zoomTopico === null;
+          parts.push(`<span class="text-slate-600">/</span>`);
+          parts.push(`
+            <button onclick="setZoom(${nivelObj.nivel}, null)" class="px-2 py-0.5 rounded-lg font-semibold transition max-w-[200px] truncate ${
+              isNivelActive ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300'
+            }">Nível ${nivelObj.nivel}: ${escapeHTML(nivelObj.titulo)}</button>
+          `);
+
+          if (appState.zoomTopico !== null) {
+            const topicoObj = nivelObj.topicos.find(t => String(t.numero) === String(appState.zoomTopico));
+            if (topicoObj) {
+              parts.push(`<span class="text-slate-600">/</span>`);
+              parts.push(`
+                <span class="px-2 py-0.5 rounded-lg font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 max-w-[200px] truncate">
+                  Tópico ${escapeHTML(topicoObj.numero)}: ${escapeHTML(topicoObj.titulo)}
+                </span>
+              `);
+            }
+          }
+        }
+      }
+      container.innerHTML = parts.join('');
+    }
+
+    function setZoom(nivelNum, topicoNum) {
+      appState.zoomNivel = nivelNum;
+      appState.zoomTopico = topicoNum;
+      hideTooltip();
+      renderBreadcrumb();
+      if (appState.viewMode === 'treemap') renderTreemap();
+      else renderListView();
+    }
+
+    function renderTreemap() {
+      const wrapper = document.getElementById('treemap-wrapper');
+      if (!wrapper) return;
+      const W = wrapper.clientWidth, H = wrapper.clientHeight;
+      if (W <= 0 || H <= 0) return;
+
+      let niveisToRender = appState.syllabus.niveis;
+      if (appState.zoomNivel !== null) {
+        niveisToRender = niveisToRender.filter(n => String(n.nivel) === String(appState.zoomNivel));
+      }
+
+      const nivelNodes = [];
+      for (const nivel of niveisToRender) {
+        let topicosToRender = nivel.topicos;
+        if (appState.zoomTopico !== null) {
+          topicosToRender = topicosToRender.filter(t => String(t.numero) === String(appState.zoomTopico));
+        }
+        const topicoNodes = [];
+        for (const topico of topicosToRender) {
+          const itemNodes = [];
+          for (const item of topico.itens) {
+            const id = makeItemId(nivel.nivel, topico.numero, item.codigo);
+            const prog = getItemProgress(id);
+            if (!itemMatchesFilters(item, topico, nivel, prog)) continue;
+            itemNodes.push({ id, item, topico, nivel, prog, score: getItemScore(prog), value: getItemWeight(prog) });
+          }
+          if (itemNodes.length > 0) {
+            topicoNodes.push({ topico, nivel, items: itemNodes, value: itemNodes.reduce((s, x) => s + x.value, 0) });
+          }
+        }
+        if (topicoNodes.length > 0) {
+          nivelNodes.push({ nivel, topicos: topicoNodes, value: topicoNodes.reduce((s, x) => s + x.value, 0) });
+        }
+      }
+
+      if (nivelNodes.length === 0) {
+        wrapper.innerHTML = `
+          <div class="w-full h-full min-h-[420px] flex flex-col items-center justify-center p-6 text-center">
+            <h3 class="text-sm font-bold text-white">Nenhum assunto encontrado para este filtro</h3>
+            <p class="text-xs text-slate-400 mt-1 max-w-md">Ajuste a busca, o status ou volte ao nível raiz.</p>
+            <button onclick="resetFiltersAndZoom()" class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+              Limpar Filtros
+            </button>
+          </div>`;
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      const outerGap = 4;
+      const rootRect = { x: outerGap, y: outerGap, width: Math.max(0, W - outerGap * 2), height: Math.max(0, H - outerGap * 2) };
+      const laidOutNiveis = computeSquarifiedLayout(nivelNodes, rootRect);
+
+      for (const nNode of laidOutNiveis) {
+        const { nivel, topicos, rect } = nNode;
+        const accent = getLevelAccent(nivel.nivel);
+        const pad = 3;
+        const innerW = Math.max(0, rect.width - pad * 2);
+        const innerH = Math.max(0, rect.height - pad * 2);
+        if (innerW < 6 || innerH < 6) continue;
+
+        const nivelBox = document.createElement('div');
+        nivelBox.className = 'absolute rounded-xl overflow-hidden flex flex-col bg-slate-900/95 border';
+        nivelBox.style.left = `${rect.x + pad}px`;
+        nivelBox.style.top = `${rect.y + pad}px`;
+        nivelBox.style.width = `${innerW}px`;
+        nivelBox.style.height = `${innerH}px`;
+        nivelBox.style.borderColor = `${accent.border}55`;
+
+        const nivelHeaderH = appState.zoomNivel !== null ? 28 : 22;
+        const totalNivelItems = topicos.reduce((s, t) => s + t.items.length, 0);
+        const masteredNivelItems = topicos.reduce((s, t) => s + t.items.filter(i => i.score === 5).length, 0);
+
+        const nivelHeader = document.createElement('div');
+        nivelHeader.className = 'shrink-0 px-2 flex items-center justify-between gap-1.5 cursor-pointer hover:brightness-125 transition border-b border-slate-800/80';
+        nivelHeader.style.height = `${nivelHeaderH}px`;
+        nivelHeader.style.backgroundColor = accent.badgeBg;
+        nivelHeader.onclick = (e) => {
+          e.stopPropagation();
+          if (appState.zoomNivel === nivel.nivel && appState.zoomTopico === null) setZoom(null, null);
+          else setZoom(nivel.nivel, null);
+        };
+
+        nivelHeader.innerHTML = `
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-mono text-[10px] font-extrabold px-1.5 py-0.2 rounded" style="background:${accent.border}30; color:${accent.text}">N${nivel.nivel}</span>
+            <span class="text-[10px] sm:text-[11px] font-bold tracking-tight truncate" style="color:${accent.text}">${escapeHTML(nivel.titulo)}</span>
+          </div>
+          <span class="font-mono text-[10px] text-slate-300 shrink-0">${masteredNivelItems}/${totalNivelItems}</span>
+        `;
+        nivelBox.appendChild(nivelHeader);
+
+        const topicosArea = { x: 2, y: nivelHeaderH + 2, width: Math.max(0, innerW - 4), height: Math.max(0, innerH - nivelHeaderH - 4) };
+        const laidOutTopicos = computeSquarifiedLayout(topicos, topicosArea);
+
+        for (const tNode of laidOutTopicos) {
+          const { topico, items, rect: tRect } = tNode;
+          const tPad = 2;
+          const tW = Math.max(0, tRect.width - tPad * 2);
+          const tH = Math.max(0, tRect.height - tPad * 2);
+          if (tW < 6 || tH < 6) continue;
+
+          const topicoBox = document.createElement('div');
+          topicoBox.className = 'absolute rounded-lg bg-slate-950/85 border border-slate-800/90 overflow-hidden';
+          topicoBox.style.left = `${tRect.x + tPad}px`;
+          topicoBox.style.top = `${tRect.y + tPad}px`;
+          topicoBox.style.width = `${tW}px`;
+          topicoBox.style.height = `${tH}px`;
+
+          const showTopicoHeader = tH >= 36 && tW >= 42;
+          const topicoHeaderH = showTopicoHeader ? (appState.zoomTopico !== null ? 24 : 18) : 0;
+
+          if (showTopicoHeader) {
+            const tHeader = document.createElement('div');
+            tHeader.className = 'px-1.5 flex items-center justify-between gap-1 bg-slate-900/95 hover:bg-slate-800 border-b border-slate-800/80 cursor-pointer transition';
+            tHeader.style.height = `${topicoHeaderH}px`;
+            tHeader.onclick = (e) => {
+              e.stopPropagation();
+              if (appState.zoomTopico === topico.numero) setZoom(nivel.nivel, null);
+              else setZoom(nivel.nivel, topico.numero);
+            };
+            tHeader.innerHTML = `<span class="text-[10px] font-semibold text-slate-300 truncate"><strong class="font-mono text-slate-400">${escapeHTML(topico.numero)}.</strong> ${escapeHTML(topico.titulo)}</span>`;
+            topicoBox.appendChild(tHeader);
+          }
+
+          const itemsArea = { x: 2, y: topicoHeaderH + 2, width: Math.max(0, tW - 4), height: Math.max(0, tH - topicoHeaderH - 4) };
+          const laidOutItems = computeSquarifiedLayout(items, itemsArea);
+
+          for (const iNode of laidOutItems) {
+            const { id, item, prog, score, rect: iRect } = iNode;
+            const iPad = 1.5;
+            const iW = Math.max(0, iRect.width - iPad * 2);
+            const iH = Math.max(0, iRect.height - iPad * 2);
+            if (iW < 4 || iH < 4) continue;
+
+            const style = getTileVisualStyle(score, accent);
+            const leaf = document.createElement('div');
+            leaf.className = `treemap-node treemap-leaf absolute rounded-md border flex flex-col justify-between cursor-pointer overflow-hidden ${style.extraClass}`;
+            leaf.style.left = `${iRect.x + iPad}px`;
+            leaf.style.top = `${iRect.y + iPad}px`;
+            leaf.style.width = `${iW}px`;
+            leaf.style.height = `${iH}px`;
+            leaf.style.backgroundColor = style.bg;
+            leaf.style.borderColor = style.border;
+            leaf.style.padding = iW < 64 || iH < 44 ? '2px 3px' : '4px 6px';
+
+            leaf.onmouseenter = (e) => showTooltip(e, id);
+            leaf.onmousemove = (e) => moveTooltip(e);
+            leaf.onmouseleave = () => hideTooltip();
+            leaf.onclick = (e) => { e.stopPropagation(); openDetailDrawer(id); };
+
+            const isTiny = iW < 58 || iH < 36;
+            const hasNotes = prog.notes && prog.notes.trim().length > 0;
+            const trophyIcon = score === 5 ? `<svg class="w-3 h-3 text-amber-300 shrink-0 drop-shadow" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>` : '';
+            const noteDot = hasNotes ? `<span class="w-1.5 h-1.5 rounded-full bg-sky-300 shrink-0"></span>` : '';
+
+            const stages = [
+              { key: 'studied', label: 'E' }, { key: 'r1', label: 'R1' }, { key: 'r2', label: 'R2' }, { key: 'r3', label: 'R3' }, { key: 'r4', label: 'R4' }
+            ];
+            const showButtons = iW >= 78 && iH >= 38;
+            const buttonsHTML = showButtons
+              ? `<div class="flex items-center gap-0.5 mt-auto pt-0.5 flex-wrap">${stages.map(st => {
+                  const active = prog[st.key];
+                  return `<button type="button" onclick="event.stopPropagation(); toggleStage('${id}', '${st.key}')"
+                    class="px-1 py-0.2 rounded text-[9px] font-mono font-bold leading-tight transition border ${
+                      active ? 'bg-white text-slate-950 border-white shadow-xs' : 'bg-black/30 hover:bg-black/55 text-white/80 border-white/20'
+                    }">${st.label}</button>`;
+                }).join('')}</div>`
+              : '';
+
+            const descClampClass = iH >= 95 ? 'clamp-3' : iH >= 65 ? 'clamp-2' : 'clamp-1';
+            leaf.innerHTML = `
+              <div class="min-w-0">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-mono text-[10px] font-bold leading-none truncate" style="color:${style.textPrimary}">${escapeHTML(item.codigo)}</span>
+                  <div class="flex items-center gap-1 shrink-0">${noteDot}${trophyIcon}</div>
+                </div>
+                ${!isTiny ? `<p class="mt-0.5 text-[10px] sm:text-[11px] font-medium leading-tight ${descClampClass}" style="color:${style.textSecondary}">${escapeHTML(item.descricao)}</p>` : ''}
+              </div>
+              ${buttonsHTML}
+            `;
+            topicoBox.appendChild(leaf);
+          }
+          nivelBox.appendChild(topicoBox);
+        }
+        fragment.appendChild(nivelBox);
+      }
+
+      wrapper.innerHTML = '';
+      wrapper.appendChild(fragment);
+    }
+
+    function showTooltip(event, itemId) {
+      if (window.matchMedia('(hover: none)').matches) return;
+      const tooltip = document.getElementById('treemap-tooltip');
+      const [nivelNum, topicoNum, codigo] = itemId.split('::');
+      const nivel = appState.syllabus.niveis.find(n => String(n.nivel) === nivelNum);
+      if (!nivel) return;
+      const topico = nivel.topicos.find(t => String(t.numero) === topicoNum);
+      if (!topico) return;
+      const item = topico.itens.find(i => String(i.codigo) === codigo);
+      if (!item) return;
+
+      const prog = getItemProgress(itemId);
+      const score = getItemScore(prog);
+      const accent = getLevelAccent(nivel.nivel);
+      const stagePills = [
+        { key: 'studied', label: 'Estudado' }, { key: 'r1', label: 'R1' }, { key: 'r2', label: 'R2' }, { key: 'r3', label: 'R3' }, { key: 'r4', label: 'R4' }
+      ];
+
+      tooltip.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold truncate" style="background:${accent.badgeBg}; color:${accent.text}">Nível ${nivel.nivel} • ${escapeHTML(nivel.titulo)}</span>
+            <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded ${score === 5 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-emerald-400'}">${score}/5</span>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400 font-medium">Tópico ${escapeHTML(topico.numero)} — ${escapeHTML(topico.titulo)}</div>
+            <div class="text-xs font-bold text-white mt-1 leading-snug"><span class="font-mono text-emerald-400">${escapeHTML(item.codigo)}</span> — ${escapeHTML(item.descricao)}</div>
+          </div>
+          <div class="grid grid-cols-5 gap-1 pt-1 border-t border-slate-800">
+            ${stagePills.map(st => {
+              const done = prog[st.key];
+              return `<div class="rounded-lg p-1.5 text-center border ${done ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200' : 'bg-slate-950 border-slate-800 text-slate-500'}">
+                <div class="font-mono text-[10px] font-bold">${done ? '✓' : '○'} ${st.label}</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      tooltip.classList.remove('hidden');
+      moveTooltip(event);
+    }
+
+    function moveTooltip(event) {
+      const tooltip = document.getElementById('treemap-tooltip');
+      if (tooltip.classList.contains('hidden')) return;
+      const pad = 14, rect = tooltip.getBoundingClientRect();
+      let left = event.clientX + pad, top = event.clientY + pad;
+      if (left + rect.width > window.innerWidth - 10) left = event.clientX - rect.width - pad;
+      if (top + rect.height > window.innerHeight - 10) top = event.clientY - rect.height - pad;
+      tooltip.style.left = `${Math.max(8, left)}px`;
+      tooltip.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideTooltip() {
+      document.getElementById('treemap-tooltip').classList.add('hidden');
+    }
+
+    function setViewMode(mode) {
+      appState.viewMode = mode;
+      const treemapView = document.getElementById('treemap-view');
+      const listView = document.getElementById('list-view');
+      const btnTreemap = document.getElementById('btn-view-treemap');
+      const btnList = document.getElementById('btn-view-list');
+      const weightWrapper = document.getElementById('weight-control-wrapper');
+
+      if (mode === 'treemap') {
+        treemapView.classList.remove('hidden');
+        listView.classList.add('hidden');
+        weightWrapper.classList.remove('hidden');
+        btnTreemap.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow transition';
+        btnList.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        renderTreemap();
+      } else {
+        treemapView.classList.add('hidden');
+        listView.classList.remove('hidden');
+        weightWrapper.classList.add('hidden');
+        btnList.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow transition';
+        btnTreemap.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        renderListView();
+      }
+    }
+
+    /* VISÃO DE CARDS NO CELULAR + TABELA NO DESKTOP */
+    function renderListView() {
+      const container = document.getElementById('list-view');
+      let niveisToRender = appState.syllabus.niveis;
+      if (appState.zoomNivel !== null) {
+        niveisToRender = niveisToRender.filter(n => String(n.nivel) === String(appState.zoomNivel));
+      }
+
+      const sections = [];
+      const stages = [
+        { key: 'studied', label: 'E' },
+        { key: 'r1', label: 'R1' },
+        { key: 'r2', label: 'R2' },
+        { key: 'r3', label: 'R3' },
+        { key: 'r4', label: 'R4' },
+      ];
+
+      for (const nivel of niveisToRender) {
+        const accent = getLevelAccent(nivel.nivel);
+        let topicosToRender = nivel.topicos;
+        if (appState.zoomTopico !== null) {
+          topicosToRender = topicosToRender.filter(t => String(t.numero) === String(appState.zoomTopico));
+        }
+
+        const filteredTopicos = [];
+        let nivelTotal = 0, nivelMastered = 0;
+
+        for (const topico of topicosToRender) {
+          const matchingItems = [];
+          for (const item of topico.itens) {
+            const id = makeItemId(nivel.nivel, topico.numero, item.codigo);
+            const prog = getItemProgress(id);
+            if (itemMatchesFilters(item, topico, nivel, prog)) {
+              const score = getItemScore(prog);
+              nivelTotal++;
+              if (score === 5) nivelMastered++;
+              matchingItems.push({ id, item, prog, score });
+            }
+          }
+          if (matchingItems.length > 0) filteredTopicos.push({ topico, items: matchingItems });
+        }
+
+        if (filteredTopicos.length === 0) continue;
+
+        sections.push(`
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+            <div onclick="setZoom(${appState.zoomNivel === nivel.nivel ? 'null' : nivel.nivel}, null)"
+              class="px-3.5 sm:px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 cursor-pointer" style="background:${accent.badgeBg}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2 py-0.5 rounded-md font-mono text-xs font-bold shrink-0" style="background:${accent.border}33; color:${accent.text}">N${nivel.nivel}</span>
+                <h2 class="text-xs sm:text-sm font-bold text-white leading-snug">${escapeHTML(nivel.titulo)}</h2>
+              </div>
+              <span class="font-mono text-xs text-slate-200 shrink-0 font-bold">${nivelMastered}/${nivelTotal}</span>
+            </div>
+
+            <div class="divide-y divide-slate-800/80">
+              ${filteredTopicos.map(({ topico, items }) => `
+                <div class="p-3 sm:p-4">
+                  <div class="text-xs font-bold text-slate-300 mb-3 flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-slate-800 font-mono text-slate-400 shrink-0">Tópico ${escapeHTML(topico.numero)}</span>
+                    <span>${escapeHTML(topico.titulo)}</span>
+                  </div>
+
+                  <!-- LAYOUT MOBILE: CARDS EMPILHADOS COM BOTÕES GRANDES PARA TOQUE -->
+                  <div class="grid grid-cols-1 gap-2.5 md:hidden">
+                    ${items.map(({ id, item, prog, score }) => {
+                      const hasNotes = prog.notes && prog.notes.trim().length > 0;
+                      const cardBorder = score === 5 ? 'border-amber-500/60 bg-emerald-950/35' : score > 0 ? 'border-emerald-500/35 bg-slate-950/90' : 'border-slate-800 bg-slate-950/80';
+                      return `
+                        <div class="rounded-xl border p-3 space-y-2.5 ${cardBorder}">
+                          <div onclick="openDetailDrawer('${id}')" class="flex items-start justify-between gap-2 cursor-pointer">
+                            <div class="text-xs text-slate-100 leading-relaxed">
+                              <span class="font-mono font-extrabold text-emerald-400 mr-1">${escapeHTML(item.codigo)}</span>
+                              <span>${escapeHTML(item.descricao)}</span>
+                              ${hasNotes ? '<span class="ml-1.5 inline-block px-1.5 py-0.2 rounded text-[10px] bg-sky-500/20 text-sky-300 border border-sky-500/30">Nota</span>' : ''}
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full font-mono text-[11px] font-bold shrink-0 ${
+                              score === 5 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : score > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
+                            }">${score}/5</span>
+                          </div>
+
+                          <div class="grid grid-cols-6 gap-1.5 pt-1">
+                            ${stages.map(st => {
+                              const checked = prog[st.key];
+                              return `<button type="button" onclick="toggleStage('${id}', '${st.key}')"
+                                class="h-9 rounded-lg font-mono text-xs font-bold border transition active:scale-95 ${
+                                  checked ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-xs' : 'bg-slate-900 text-slate-400 border-slate-800'
+                                }">${checked ? '✓' : st.label}</button>`;
+                            }).join('')}
+                            <button type="button" onclick="openDetailDrawer('${id}')" title="Anotações e datas"
+                              class="h-9 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center">
+                              •••
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+
+                  <!-- LAYOUT DESKTOP: TABELA -->
+                  <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                      <thead>
+                        <tr class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                          <th class="py-2 pr-3 w-16">Cód.</th>
+                          <th class="py-2 pr-4">Assunto</th>
+                          <th class="py-2 px-2 text-center w-24">Status</th>
+                          <th class="py-2 px-1 text-center w-14">Estudo</th>
+                          <th class="py-2 px-1 text-center w-12">R1</th>
+                          <th class="py-2 px-1 text-center w-12">R2</th>
+                          <th class="py-2 px-1 text-center w-12">R3</th>
+                          <th class="py-2 px-1 text-center w-12">R4</th>
+                          <th class="py-2 pl-2 text-right w-16">Detalhes</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-800/50 text-xs">
+                        ${items.map(({ id, item, prog, score }) => {
+                          const hasNotes = prog.notes && prog.notes.trim().length > 0;
+                          return `
+                            <tr class="hover:bg-slate-850/70 transition">
+                              <td class="py-2.5 pr-3 font-mono font-bold text-emerald-400">${escapeHTML(item.codigo)}</td>
+                              <td class="py-2.5 pr-4 text-slate-200 cursor-pointer" onclick="openDetailDrawer('${id}')">
+                                <div class="flex items-center gap-2">
+                                  <span>${escapeHTML(item.descricao)}</span>
+                                  ${hasNotes ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">Nota</span>' : ''}
+                                </div>
+                              </td>
+                              <td class="py-2.5 px-2 text-center">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${
+                                  score === 5 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : score > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'
+                                }">${score}/5</span>
+                              </td>
+                              ${stages.map(st => {
+                                const checked = prog[st.key];
+                                return `<td class="py-2.5 px-1 text-center">
+                                  <button type="button" onclick="toggleStage('${id}', '${st.key}')"
+                                    class="w-8 h-7 rounded-lg font-mono text-[11px] font-bold border transition ${
+                                      checked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-950 hover:bg-slate-800 text-slate-500 border-slate-800'
+                                    }">${checked ? '✓' : st.label}</button>
+                                </td>`;
+                              }).join('')}
+                              <td class="py-2.5 pl-2 text-right">
+                                <button onclick="openDetailDrawer('${id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200">Abrir</button>
+                              </td>
+                            </tr>
+                          `;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      container.innerHTML = sections.length === 0
+        ? `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center">
+            <h3 class="text-sm font-bold text-white">Nenhum assunto encontrado</h3>
+            <button onclick="resetFiltersAndZoom()" class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white">Limpar Filtros</button>
+          </div>`
+        : sections.join('');
+    }
+
+    function openDetailDrawer(itemId) {
+      hideTooltip();
+      appState.activeDrawerItemId = itemId;
+      renderDetailDrawerContent(itemId);
+      document.getElementById('detail-backdrop').classList.remove('hidden');
+      const drawer = document.getElementById('detail-drawer');
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex', 'animate-slide-in');
+    }
+
+    function closeDetailDrawer() {
+      appState.activeDrawerItemId = null;
+      document.getElementById('detail-backdrop').classList.add('hidden');
+      const drawer = document.getElementById('detail-drawer');
+      drawer.classList.add('hidden');
+      drawer.classList.remove('flex', 'animate-slide-in');
+    }
+
+    function navigateDrawerItem(delta) {
+      if (!appState.activeDrawerItemId) return;
+      const all = getAllFlattenedItems();
+      const idx = all.findIndex(e => e.id === appState.activeDrawerItemId);
+      if (idx === -1) return;
+      openDetailDrawer(all[(idx + delta + all.length) % all.length].id);
+    }
+
+    function renderDetailDrawerContent(itemId) {
+      const [nivelNum, topicoNum, codigo] = itemId.split('::');
+      const nivel = appState.syllabus.niveis.find(n => String(n.nivel) === nivelNum);
+      if (!nivel) return;
+      const topico = nivel.topicos.find(t => String(t.numero) === topicoNum);
+      if (!topico) return;
+      const item = topico.itens.find(i => String(i.codigo) === codigo);
+      if (!item) return;
+
+      const prog = getItemProgress(itemId);
+      const score = getItemScore(prog);
+      const pct = score * 20;
+
+      document.getElementById('drawer-code-badge').textContent = item.codigo;
+      document.getElementById('drawer-score-badge').textContent = `${score}/5 Etapas`;
+      document.getElementById('drawer-score-badge').className = `px-2.5 py-1 rounded-lg text-xs font-semibold ${
+        score === 5 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-300'
+      }`;
+
+      document.getElementById('drawer-hierarchy').innerHTML = `
+        <div class="text-emerald-400 font-semibold">Nível ${nivel.nivel} — ${escapeHTML(nivel.titulo)}</div>
+        <div>Tópico ${escapeHTML(topico.numero)} — ${escapeHTML(topico.titulo)}</div>
+      `;
+      document.getElementById('drawer-title').textContent = item.descricao;
+      document.getElementById('drawer-pct-label').textContent = `${pct}%`;
+      document.getElementById('drawer-progress-bar').style.width = `${pct}%`;
+
+      const stageDefinitions = [
+        { key: 'studied', code: 'E', title: 'Assunto Estudado (Estudo Inicial)', subtitle: 'Leitura teórica, compreensão e resumo base', date: prog.studiedAt },
+        { key: 'r1', code: 'R1', title: 'Revisão 1 (24 horas)', subtitle: 'Consolidação imediata de curto prazo', date: prog.r1At },
+        { key: 'r2', code: 'R2', title: 'Revisão 2 (7 dias)', subtitle: 'Reforço semanal contra a curva de esquecimento', date: prog.r2At },
+        { key: 'r3', code: 'R3', title: 'Revisão 3 (15 dias)', subtitle: 'Fixação quinzenal e resolução de questões', date: prog.r3At },
+        { key: 'r4', code: 'R4', title: 'Revisão 4 (30 dias)', subtitle: 'Retenção de longo prazo e domínio consolidado', date: prog.r4At }
+      ];
+
+      document.getElementById('drawer-stages-list').innerHTML = stageDefinitions.map(st => {
+        const checked = prog[st.key];
+        return `
+          <div onclick="toggleStage('${itemId}', '${st.key}')"
+            class="p-3 rounded-xl border cursor-pointer transition flex items-center justify-between gap-3 ${
+              checked ? 'bg-emerald-950/50 border-emerald-500/50' : 'bg-slate-950/90 border-slate-800'
+            }">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-lg font-mono text-xs font-bold flex items-center justify-center shrink-0 border ${
+                checked ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-400 border-slate-700'
+              }">${checked ? '✓' : st.code}</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold ${checked ? 'text-white' : 'text-slate-200'}">${st.title}</div>
+                <div class="text-[11px] text-slate-400 truncate">${st.subtitle}</div>
+                ${checked && st.date ? `<div class="text-[10px] font-mono text-emerald-400 mt-0.5">Concluído em ${formatDateTimeBR(st.date)}</div>` : ''}
+              </div>
+            </div>
+            <span class="px-2 py-1 rounded-md text-[10px] font-bold shrink-0 ${checked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">
+              ${checked ? 'Feito' : 'Marcar'}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('drawer-notes').value = prog.notes || '';
+    }
+
+    function markAllDrawerStages(completed) {
+      const itemId = appState.activeDrawerItemId;
+      if (!itemId) return;
+      const prog = getItemProgress(itemId);
+      const nowIso = completed ? new Date().toISOString() : null;
+      for (const key of ['studied', 'r1', 'r2', 'r3', 'r4']) {
+        if (completed && !prog[key]) { prog[key] = true; prog[`${key}At`] = nowIso; }
+        else if (!completed) { prog[key] = false; prog[`${key}At`] = null; }
+      }
+      saveToStorage();
+      refreshAllViews();
+      renderDetailDrawerContent(itemId);
+      showToast(completed ? 'Assunto marcado como 100% dominado!' : 'Marcações limpas.', completed ? 'success' : 'info');
+    }
+
+    let notesSaveTimer = null;
+    function handleDrawerNotesInput(val) {
+      const itemId = appState.activeDrawerItemId;
+      if (!itemId) return;
+      const prog = getItemProgress(itemId);
+      prog.notes = val;
+      saveToStorage();
+      const indicator = document.getElementById('drawer-notes-saved');
+      indicator.style.opacity = '1';
+      clearTimeout(notesSaveTimer);
+      notesSaveTimer = setTimeout(() => { indicator.style.opacity = '0'; refreshAllViews(); }, 900);
+    }
+
+    function handleSearch(val) {
+      appState.searchQuery = val;
+      document.getElementById('btn-clear-search').classList.toggle('hidden', val.trim().length === 0);
+      refreshCurrentView();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      handleSearch('');
+    }
+
+    function setStatusFilter(filterKey) {
+      appState.statusFilter = filterKey;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.className = btn.dataset.filter === filterKey
+          ? 'filter-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white transition whitespace-nowrap'
+          : 'filter-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition whitespace-nowrap';
+      });
+      refreshCurrentView();
+    }
+
+    function setWeightMode(mode) {
+      appState.weightMode = mode;
+      if (appState.viewMode === 'treemap') renderTreemap();
+    }
+
+    function resetFiltersAndZoom() {
+      appState.searchQuery = '';
+      document.getElementById('search-input').value = '';
+      document.getElementById('btn-clear-search').classList.add('hidden');
+      appState.zoomNivel = null;
+      appState.zoomTopico = null;
+      setStatusFilter('all');
+      renderBreadcrumb();
+      refreshCurrentView();
+    }
+
+    function openImportModal() {
+      document.getElementById('import-error-msg').classList.add('hidden');
+      document.getElementById('import-json-textarea').value = '';
+      const modal = document.getElementById('import-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function closeImportModal() {
+      const modal = document.getElementById('import-modal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    function fillDefaultJSONIntoModal() {
+      document.getElementById('import-json-textarea').value = JSON.stringify(DEFAULT_SYLLABUS_JSON, null, 2);
+      document.getElementById('import-error-msg').classList.add('hidden');
+    }
+
+    function handleJSONFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('import-json-textarea').value = e.target.result;
+        document.getElementById('import-error-msg').classList.add('hidden');
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmImportJSON() {
+      const raw = document.getElementById('import-json-textarea').value.trim();
+      const errBox = document.getElementById('import-error-msg');
+      if (!raw) {
+        errBox.textContent = 'Cole um JSON válido ou envie um arquivo .json.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && !Array.isArray(parsed.niveis) && parsed.progresso && typeof parsed.progresso === 'object') {
+          appState.progress = SYNC.bToA(parsed.progresso, appState.syllabus, appState.progress);
+          saveToStorage(); closeImportModal(); refreshAllViews();
+          showToast('Progresso importado com sucesso!', 'success');
+          return;
+        }
+        if (!parsed || !Array.isArray(parsed.niveis) || parsed.niveis.length === 0) {
+          throw new Error('O JSON deve conter a propriedade raiz "niveis".');
+        }
+        const importedProgress = {};
+        let totalImportedItems = 0;
+        for (const n of parsed.niveis) {
+          if (!Array.isArray(n.topicos)) throw new Error(`Nível "${n.titulo || n.nivel}" sem "topicos".`);
+          for (const t of n.topicos) {
+            if (!Array.isArray(t.itens)) throw new Error(`Tópico "${t.titulo || t.numero}" sem "itens".`);
+            for (const it of t.itens) {
+              if (!it.codigo || !it.descricao) throw new Error('Cada item precisa de "codigo" e "descricao".');
+              totalImportedItems++;
+              const itemId = makeItemId(n.nivel, t.numero, it.codigo);
+              if (it.progresso && typeof it.progresso === 'object') {
+                importedProgress[itemId] = {
+                  studied: Boolean(it.progresso.studied), studiedAt: it.progresso.studiedAt || null,
+                  r1: Boolean(it.progresso.r1), r1At: it.progresso.r1At || null,
+                  r2: Boolean(it.progresso.r2), r2At: it.progresso.r2At || null,
+                  r3: Boolean(it.progresso.r3), r3At: it.progresso.r3At || null,
+                  r4: Boolean(it.progresso.r4), r4At: it.progresso.r4At || null,
+                  notes: typeof it.progresso.notes === 'string' ? it.progresso.notes : ''
+                };
+              } else if (appState.progress[itemId]) {
+                importedProgress[itemId] = appState.progress[itemId];
+              }
+            }
+          }
+        }
+        appState.syllabus = {
+          niveis: parsed.niveis.map(n => ({
+            nivel: n.nivel, titulo: n.titulo,
+            topicos: n.topicos.map(t => ({
+              numero: t.numero, titulo: t.titulo,
+              itens: t.itens.map(it => ({ codigo: it.codigo, descricao: it.descricao }))
+            }))
+          }))
+        };
+        appState.progress = importedProgress;
+        appState.zoomNivel = null; appState.zoomTopico = null;
+        saveToStorage(); closeImportModal(); refreshAllViews();
+        showToast(`JSON importado (${totalImportedItems} assuntos)!`, 'success');
+      } catch (err) {
+        errBox.textContent = `Erro ao validar JSON: ${err.message}`;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function exportProgressJSON() {
+      const exportPayload = {
+        exportadoEm: new Date().toISOString(),
+        aplicacao: 'StudyTreemap — Mapa de Estudos e Revisões',
+        niveis: appState.syllabus.niveis.map(n => ({
+          nivel: n.nivel, titulo: n.titulo,
+          topicos: n.topicos.map(t => ({
+            numero: t.numero, titulo: t.titulo,
+            itens: t.itens.map(it => {
+              const id = makeItemId(n.nivel, t.numero, it.codigo);
+              return { codigo: it.codigo, descricao: it.descricao, progresso: getItemProgress(id) };
+            })
+          }))
+        }))
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `studytreemap-progresso-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!', 'success');
+    }
+
+    function openResetModal() { const m = document.getElementById('reset-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeResetModal() { const m = document.getElementById('reset-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function resetProgressOnly() { appState.progress = {}; saveToStorage(); closeResetModal(); closeDetailDrawer(); refreshAllViews(); showToast('Progresso zerado.', 'info'); }
+    function resetToDefaultAll() { appState.syllabus = structuredClone(DEFAULT_SYLLABUS_JSON); appState.progress = {}; appState.zoomNivel = null; appState.zoomTopico = null; saveToStorage(); closeResetModal(); closeDetailDrawer(); refreshAllViews(); showToast('Edital padrão restaurado.', 'info'); }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'success' ? 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200' : 'bg-slate-900/95 border-sky-500/60 text-sky-200';
+      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md animate-fade-up flex items-center gap-2 ${colors}`;
+      toast.innerHTML = `<span>${type === 'success' ? '✓' : 'ℹ'}</span><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.25s ease'; setTimeout(() => toast.remove(), 260); }, 2800);
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function refreshCurrentView() {
+      renderBreadcrumb();
+      if (appState.viewMode === 'treemap') renderTreemap();
+      else renderListView();
+    }
+
+    function refreshAllViews() {
+      updateKPIs();
+      refreshCurrentView();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      SYNC.init(DEFAULT_SYLLABUS_JSON);
+      loadFromStorage();
+      setViewMode(appState.viewMode);
+      updateKPIs();
+
+      SYNC.listen([SYNC.KA_S, SYNC.KA_P], () => { loadFromStorage(); refreshAllViews(); });
+      window.addEventListener('cloud-sync-updated', () => {
+        loadFromStorage();
+        refreshAllViews();
+        if (appState.activeDrawerItemId) renderDetailDrawerContent(appState.activeDrawerItemId);
+      });
+
+      const treemapWrapper = document.getElementById('treemap-wrapper');
+      let resizeRaf = null;
+      const observer = new ResizeObserver(() => {
+        if (appState.viewMode !== 'treemap') return;
+        cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => renderTreemap());
+      });
+      observer.observe(treemapWrapper);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeDetailDrawer(); closeImportModal(); closeResetModal(); }
+      });
+    });
+  </script>
+</body>
+</html>
